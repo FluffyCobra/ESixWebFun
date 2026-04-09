@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ESixBot.Application/ESixBot.Application.csproj" />
+    <Project Path="src/ESixBot.Bot/ESixBot.Bot.csproj" />
+    <Project Path="src/ESixBot.Domain/ESixBot.Domain.csproj" />
+    <Project Path="src/ESixBot.Infrastructure/ESixBot.Infrastructure.csproj" />
+    <Project Path="src/ESixBot.Web/ESixBot.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ESixBot.Application.Tests/ESixBot.Application.Tests.csproj" />
+    <Project Path="tests/ESixBot.Infrastructure.Tests/ESixBot.Infrastructure.Tests.csproj" />
+  </Folder>
+</Solution>
