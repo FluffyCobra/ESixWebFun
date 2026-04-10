@@ -49,12 +49,12 @@ public class WordCloudGenerationService : IWordCloudGenerationService
 
         // Generate both PNG and HTML
         var imageData = await _wordCloudGenerator.GenerateImageAsync(items, options);
-        var htmlContent = await _wordCloudGenerator.GenerateHtmlAsync(items, options);
+        var svgContent = await _wordCloudGenerator.GenerateSvgAsync(items, options);
 
         return new WordCloudResult
         {
             ImageData = imageData,
-            HtmlContent = htmlContent,
+            SvgContent = svgContent,
             TotalTags = tagCounts.Count,
             PostsAnalyzed = posts.Count,
             TargetDate = targetDate

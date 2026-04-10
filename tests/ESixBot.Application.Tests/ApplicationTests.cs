@@ -19,7 +19,7 @@ public class BotOrchestratorTests
             .ReturnsAsync(new WordCloudResult
             {
                 ImageData = [1, 2, 3],
-                HtmlContent = "<html></html>",
+                SvgContent = "<svg></svg>",
                 TotalTags = 100,
                 PostsAnalyzed = 50,
                 TargetDate = new DateOnly(2026, 4, 8)
@@ -82,8 +82,8 @@ public class WordCloudGenerationServiceTests
         var wordCloudGen = new Mock<IWordCloudGenerator>();
         wordCloudGen.Setup(x => x.GenerateImageAsync(It.IsAny<IEnumerable<WordCloudItem>>(), It.IsAny<WordCloudOptions>()))
             .ReturnsAsync(new byte[] { 1, 2, 3, 4 });
-        wordCloudGen.Setup(x => x.GenerateHtmlAsync(It.IsAny<IEnumerable<WordCloudItem>>(), It.IsAny<WordCloudOptions>()))
-            .ReturnsAsync("<html>cloud</html>");
+        wordCloudGen.Setup(x => x.GenerateSvgAsync(It.IsAny<IEnumerable<WordCloudItem>>(), It.IsAny<WordCloudOptions>()))
+            .ReturnsAsync("<svg>cloud</svg>");
 
         var service = new WordCloudGenerationService(postService.Object, tagAggregator.Object, wordCloudGen.Object);
         var result = await service.GenerateAsync(new DateOnly(2026, 4, 8));
@@ -91,6 +91,6 @@ public class WordCloudGenerationServiceTests
         Assert.Equal(4, result.TotalTags);
         Assert.Equal(2, result.PostsAnalyzed);
         Assert.NotEmpty(result.ImageData);
-        Assert.Contains("cloud", result.HtmlContent);
+        Assert.Contains("cloud", result.SvgContent);
     }
 }

@@ -23,7 +23,7 @@ app.MapPost("/api/wordcloud/generate", async (WordCloudRequest request, IWordClo
     return Results.Ok(new WordCloudResponse
     {
         ImageBase64 = Convert.ToBase64String(result.ImageData),
-        HtmlContent = result.HtmlContent,
+        SvgContent = result.SvgContent,
         TotalTags = result.TotalTags,
         PostsAnalyzed = result.PostsAnalyzed,
         TargetDate = result.TargetDate.ToString("yyyy-MM-dd")
@@ -67,6 +67,8 @@ static string PageHtml() => """
         .stats { margin: 1rem 0; color: #aaa; }
         .cloud-container { background: #fff; border-radius: 8px; overflow: hidden; display: inline-block; margin-top: 1rem; }
         .cloud-container img { max-width: 100%; height: auto; }
+        #svgView { background: #fff; border-radius: 8px; overflow: hidden; display: inline-block; margin-top: 1rem; }
+        #svgView svg { display: block; max-width: 100%; height: auto; }
         .loading { display: none; color: #00d4ff; margin: 1rem 0; }
         .error { color: #ff4444; margin: 1rem 0; display: none; }
         .tabs { display: flex; gap: 0.5rem; justify-content: center; margin: 1rem 0; }
@@ -89,10 +91,10 @@ static string PageHtml() => """
             <div class="stats" id="stats"></div>
             <div class="tabs">
                 <div class="tab active" onclick="showTab('png')">PNG</div>
-                <div class="tab" onclick="showTab('html')">HTML/SVG</div>
+                <div class="tab" onclick="showTab('svg')">HTML/SVG</div>
             </div>
             <div class="cloud-container" id="pngView"></div>
-            <div id="htmlView" style="display:none;"></div>
+            <div id="svgView" style="display:none;"></div>
         </div>
     </div>
     <script>
@@ -134,7 +136,7 @@ static string PageHtml() => """
                 document.getElementById('pngView').innerHTML =
                     `<img src="data:image/png;base64,${data.imageBase64}" alt="Word Cloud" />`;
 
-                document.getElementById('htmlView').innerHTML = data.htmlContent;
+                document.getElementById('svgView').innerHTML = data.svgContent;
                 result.style.display = 'block';
                 showTab('png');
             } catch (e) {
@@ -150,11 +152,11 @@ static string PageHtml() => """
             document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
             if (tab === 'png') {
                 document.getElementById('pngView').style.display = 'inline-block';
-                document.getElementById('htmlView').style.display = 'none';
+                document.getElementById('svgView').style.display = 'none';
                 document.querySelectorAll('.tab')[0].classList.add('active');
             } else {
                 document.getElementById('pngView').style.display = 'none';
-                document.getElementById('htmlView').style.display = 'block';
+                document.getElementById('svgView').style.display = 'inline-block';
                 document.querySelectorAll('.tab')[1].classList.add('active');
             }
         }
@@ -168,7 +170,7 @@ record WordCloudRequest(string Date);
 record WordCloudResponse
 {
     public string ImageBase64 { get; init; } = "";
-    public string HtmlContent { get; init; } = "";
+    public string SvgContent { get; init; } = "";
     public int TotalTags { get; init; }
     public int PostsAnalyzed { get; init; }
     public string TargetDate { get; init; } = "";
