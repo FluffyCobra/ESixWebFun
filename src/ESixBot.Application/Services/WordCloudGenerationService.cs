@@ -31,8 +31,12 @@ public class WordCloudGenerationService : IWordCloudGenerationService
         // Extract and count tags
         var tagCounts = _tagAggregator.ExtractTagCounts(posts);
 
+        var visibleTagCounts = tagCounts
+            .Where(tc => !WordCloudTagBlacklist.Contains(tc.TagName))
+            .ToList();
+
         // Convert to word cloud items
-        var items = tagCounts.Select(tc => new WordCloudItem
+        var items = visibleTagCounts.Select(tc => new WordCloudItem
         {
             Text = tc.TagName,
             Weight = tc.Count,
@@ -55,7 +59,7 @@ public class WordCloudGenerationService : IWordCloudGenerationService
         {
             ImageData = imageData,
             SvgContent = svgContent,
-            TotalTags = tagCounts.Count,
+            TotalTags = visibleTagCounts.Count,
             PostsAnalyzed = posts.Count,
             TargetDate = targetDate
         };
