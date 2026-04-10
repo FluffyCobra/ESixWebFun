@@ -432,7 +432,7 @@ static string PageHtml() => """
                 return `<img src="${escapeAttribute(post.imageUrl)}" alt="Post ${post.id}" loading="lazy" referrerpolicy="no-referrer" />`;
             }
 
-            return `<div class="post-thumb-fallback"><strong>Preview unavailable</strong>Post #${post.id}<small>This usually means the app is not authenticated with e621. Configure E621 username and API key in appsettings to load restricted previews.</small></div>`;
+            return `<div class="post-thumb-fallback"><strong>Preview unavailable</strong>Post #${post.id}<small>This usually means the app is not authenticated with e621. Configure E621 username and API key via user secrets for local development to load restricted previews.</small></div>`;
         }
 
         function renderTagGroups(tagGroups) {

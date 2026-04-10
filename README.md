@@ -34,7 +34,24 @@ dotnet run --project src/ESixBot.Web
 
 ## Configuration
 
-Edit `appsettings.json` with your E621 and Twitter credentials.
+Keep sensitive values out of `appsettings.json` and use .NET user secrets for local development.
+
+### Local Secret Checklist
+
+- `E621:Username` — required for `ESixBot.Web` and `ESixBot.Bot` before any e621 API call.
+- `E621:ApiKey` — required for `ESixBot.Web` and `ESixBot.Bot` before any e621 API call.
+- `Twitter:BearerToken` — required for `ESixBot.Bot` before any Twitter/X API call.
+- `E621:UserAgent` — required configuration for e621 requests, but not a secret; keep it in `appsettings.json` or environment-specific config.
+
+```bash
+dotnet user-secrets set "E621:Username" "your_e621_username" --project src/ESixBot.Web
+dotnet user-secrets set "E621:ApiKey" "your_e621_api_key" --project src/ESixBot.Web
+dotnet user-secrets set "Twitter:BearerToken" "your_twitter_bearer_token" --project src/ESixBot.Bot
+```
+
+`ESixBot.Web` and `ESixBot.Bot` share the same `UserSecretsId`, so local secrets live in one store. E621 credentials are available to both hosts, and the bot reads `Twitter:BearerToken` from that same shared user secrets store during development.
+
+If `E621:Username`, `E621:ApiKey`, or `Twitter:BearerToken` are missing, the relevant client now fails fast with a configuration error before issuing any outbound request.
 
 ## Build & Test
 

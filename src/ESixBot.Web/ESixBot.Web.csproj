@@ -8,6 +8,7 @@
     <TargetFramework>net8.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>dotnet-ESixBot.Bot-94379e53-a46a-441b-a58c-8300e5470734</UserSecretsId>
   </PropertyGroup>
 
 </Project>
