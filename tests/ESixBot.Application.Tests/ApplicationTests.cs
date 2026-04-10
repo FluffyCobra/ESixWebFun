@@ -136,8 +136,8 @@ public class WordCloudGenerationServiceTests
         postService.Setup(x => x.SearchAllPostsAsync(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<Post>
             {
-                new() { Id = 101, Tags = new PostTags { General = ["cat", "cute"], Artist = ["artist1"] } },
-                new() { Id = 202, Tags = new PostTags { General = ["dog"], Species = ["canine"] } }
+                new() { Id = 101, ImageUrl = "https://example.com/101.jpg", Tags = new PostTags { General = ["cat", "cute"], Artist = ["artist1"] } },
+                new() { Id = 202, ImageUrl = "https://example.com/202.jpg", Tags = new PostTags { General = ["dog"], Species = ["canine"] } }
             }.AsReadOnly());
 
         var tagAggregator = new Mock<ITagAggregator>();
@@ -158,10 +158,22 @@ public class WordCloudGenerationServiceTests
 
         Assert.Equal(2, result.Posts.Count);
         Assert.Equal(101, result.Posts[0].Id);
+        Assert.Equal("https://example.com/101.jpg", result.Posts[0].ImageUrl);
         Assert.Contains("cat", result.Posts[0].Tags);
         Assert.Contains("artist1", result.Posts[0].Tags);
+        Assert.Equal(2, result.Posts[0].TagGroups.Count);
+        Assert.Equal("Artists", result.Posts[0].TagGroups[0].CategoryLabel);
+        Assert.Equal(["artist1"], result.Posts[0].TagGroups[0].Tags);
+        Assert.Equal("General", result.Posts[0].TagGroups[1].CategoryLabel);
+        Assert.Equal(["cat", "cute"], result.Posts[0].TagGroups[1].Tags);
         Assert.Equal(202, result.Posts[1].Id);
+        Assert.Equal("https://example.com/202.jpg", result.Posts[1].ImageUrl);
         Assert.Contains("dog", result.Posts[1].Tags);
         Assert.Contains("canine", result.Posts[1].Tags);
+        Assert.Equal(2, result.Posts[1].TagGroups.Count);
+        Assert.Equal("Species", result.Posts[1].TagGroups[0].CategoryLabel);
+        Assert.Equal(["canine"], result.Posts[1].TagGroups[0].Tags);
+        Assert.Equal("General", result.Posts[1].TagGroups[1].CategoryLabel);
+        Assert.Equal(["dog"], result.Posts[1].TagGroups[1].Tags);
     }
 }
