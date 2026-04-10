@@ -1,5 +1,6 @@
 using ESixBot.Domain.Entities;
 using ESixBot.Domain.Interfaces;
+using ESixSharp.Domain.Entities;
 using ESixSharp.Domain.Interfaces;
 using WordCloudNet.Domain.Interfaces;
 using WordCloudNet.Domain.Models;
@@ -45,8 +46,8 @@ public class WordCloudGenerationService : IWordCloudGenerationService
 
         var options = new WordCloudOptions
         {
-            Width = 1200,
-            Height = 675, // 16:9 aspect ratio
+            Width = 960,
+            Height = 540, // 16:9 aspect ratio
             MaxWords = 150,
             OutputFormat = WordCloudNet.Domain.Enums.OutputFormat.Both
         };
@@ -58,7 +59,9 @@ public class WordCloudGenerationService : IWordCloudGenerationService
         var postSummaries = posts.Select(p => new PostSummary
         {
             Id = p.Id,
-            Tags = p.Tags.GetAllTags().ToList()
+            ImageUrl = p.ImageUrl,
+            Tags = p.Tags.GetAllTags().ToList(),
+            TagGroups = BuildTagGroups(p.Tags)
         }).ToList().AsReadOnly();
 
         return new WordCloudResult
@@ -69,6 +72,35 @@ public class WordCloudGenerationService : IWordCloudGenerationService
             PostsAnalyzed = posts.Count,
             TargetDate = targetDate,
             Posts = postSummaries
+        };
+    }
+
+    private static List<PostTagGroup> BuildTagGroups(PostTags tags)
+    {
+        return new[]
+        {
+            CreateTagGroup("artist", "Artists", tags.Artist),
+            CreateTagGroup("copyright", "Copyrights", tags.Copyright),
+            CreateTagGroup("character", "Characters", tags.Character),
+            CreateTagGroup("species", "Species", tags.Species),
+            CreateTagGroup("general", "General", tags.General),
+            CreateTagGroup("meta", "Meta", tags.Meta),
+            CreateTagGroup("lore", "Lore", tags.Lore),
+            CreateTagGroup("invalid", "Invalid", tags.Invalid)
+        }
+        .Where(group => group.Tags.Count > 0)
+        .ToList();
+    }
+
+    private static PostTagGroup CreateTagGroup(string categoryKey, string categoryLabel, IEnumerable<string> tags)
+    {
+        return new PostTagGroup
+        {
+            CategoryKey = categoryKey,
+            CategoryLabel = categoryLabel,
+            Tags = tags
+                .OrderBy(tag => tag, StringComparer.OrdinalIgnoreCase)
+                .ToList()
         };
     }
 }
