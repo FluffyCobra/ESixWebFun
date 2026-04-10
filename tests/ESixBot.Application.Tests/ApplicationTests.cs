@@ -3,6 +3,7 @@ using ESixBot.Domain.Entities;
 using ESixBot.Domain.Interfaces;
 using ESixSharp.Domain.Entities;
 using ESixSharp.Domain.Interfaces;
+using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using WordCloudNet.Domain.Interfaces;
 using WordCloudNet.Domain.Models;
@@ -58,10 +59,15 @@ public class BotOrchestratorTests
 
 public class WordCloudGenerationServiceTests
 {
+    private static readonly NullLogger<WordCloudGenerationService> Logger = NullLogger<WordCloudGenerationService>.Instance;
+
     [Fact]
     public async Task GenerateAsync_ReturnsResult()
     {
         var postService = new Mock<IPostSearchService>();
+        var processedDayRepository = new Mock<IProcessedDayPostRepository>();
+        processedDayRepository.Setup(x => x.GetByDateAsync(It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((ProcessedDayPosts?)null);
         postService.Setup(x => x.SearchAllPostsAsync(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<Post>
             {
@@ -85,19 +91,24 @@ public class WordCloudGenerationServiceTests
         wordCloudGen.Setup(x => x.GenerateSvgAsync(It.IsAny<IEnumerable<WordCloudItem>>(), It.IsAny<WordCloudOptions>()))
             .ReturnsAsync("<svg>cloud</svg>");
 
-        var service = new WordCloudGenerationService(postService.Object, tagAggregator.Object, wordCloudGen.Object);
+        var service = new WordCloudGenerationService(postService.Object, processedDayRepository.Object, tagAggregator.Object, wordCloudGen.Object, Logger);
         var result = await service.GenerateAsync(new DateOnly(2026, 4, 8));
 
         Assert.Equal(4, result.TotalTags);
         Assert.Equal(2, result.PostsAnalyzed);
         Assert.NotEmpty(result.ImageData);
         Assert.Contains("cloud", result.SvgContent);
+        processedDayRepository.Verify(x => x.SaveAsync(It.Is<ProcessedDayPosts>(snapshot =>
+            snapshot.TargetDate == new DateOnly(2026, 4, 8) && snapshot.PostsCount == 2), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
     public async Task GenerateAsync_FiltersBlacklistedTagsBeforeRendering()
     {
         var postService = new Mock<IPostSearchService>();
+        var processedDayRepository = new Mock<IProcessedDayPostRepository>();
+        processedDayRepository.Setup(x => x.GetByDateAsync(It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((ProcessedDayPosts?)null);
         postService.Setup(x => x.SearchAllPostsAsync(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<Post>
             {
@@ -120,7 +131,7 @@ public class WordCloudGenerationServiceTests
         wordCloudGen.Setup(x => x.GenerateSvgAsync(It.IsAny<IEnumerable<WordCloudItem>>(), It.IsAny<WordCloudOptions>()))
             .ReturnsAsync("<svg>cloud</svg>");
 
-        var service = new WordCloudGenerationService(postService.Object, tagAggregator.Object, wordCloudGen.Object);
+        var service = new WordCloudGenerationService(postService.Object, processedDayRepository.Object, tagAggregator.Object, wordCloudGen.Object, Logger);
         var result = await service.GenerateAsync(new DateOnly(2026, 4, 8));
 
         Assert.NotNull(capturedItems);
@@ -133,6 +144,9 @@ public class WordCloudGenerationServiceTests
     public async Task GenerateAsync_PopulatesPostSummaries()
     {
         var postService = new Mock<IPostSearchService>();
+        var processedDayRepository = new Mock<IProcessedDayPostRepository>();
+        processedDayRepository.Setup(x => x.GetByDateAsync(It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((ProcessedDayPosts?)null);
         postService.Setup(x => x.SearchAllPostsAsync(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<Post>
             {
@@ -153,7 +167,7 @@ public class WordCloudGenerationServiceTests
         wordCloudGen.Setup(x => x.GenerateSvgAsync(It.IsAny<IEnumerable<WordCloudItem>>(), It.IsAny<WordCloudOptions>()))
             .ReturnsAsync("<svg></svg>");
 
-        var service = new WordCloudGenerationService(postService.Object, tagAggregator.Object, wordCloudGen.Object);
+        var service = new WordCloudGenerationService(postService.Object, processedDayRepository.Object, tagAggregator.Object, wordCloudGen.Object, Logger);
         var result = await service.GenerateAsync(new DateOnly(2026, 4, 8));
 
         Assert.Equal(2, result.Posts.Count);
@@ -175,5 +189,88 @@ public class WordCloudGenerationServiceTests
         Assert.Equal(["canine"], result.Posts[1].TagGroups[0].Tags);
         Assert.Equal("General", result.Posts[1].TagGroups[1].CategoryLabel);
         Assert.Equal(["dog"], result.Posts[1].TagGroups[1].Tags);
+    }
+
+    [Fact]
+    public async Task GenerateAsync_UsesPersistedPostsWhenAvailable()
+    {
+        var targetDate = new DateOnly(2026, 4, 8);
+        var persistedPosts = new List<Post>
+        {
+            new() { Id = 300, Tags = new PostTags { General = ["wolf"] } }
+        }.AsReadOnly();
+
+        var postService = new Mock<IPostSearchService>(MockBehavior.Strict);
+        var processedDayRepository = new Mock<IProcessedDayPostRepository>();
+        processedDayRepository.Setup(x => x.GetByDateAsync(targetDate, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ProcessedDayPosts
+            {
+                TargetDate = targetDate,
+                Posts = persistedPosts,
+                PostsCount = persistedPosts.Count,
+                CachedAtUtc = DateTime.UtcNow
+            });
+
+        var tagAggregator = new Mock<ITagAggregator>();
+        tagAggregator.Setup(x => x.ExtractTagCounts(It.Is<IEnumerable<Post>>(posts => posts.Single().Id == 300)))
+            .Returns(new List<TagCount>
+            {
+                new() { TagName = "wolf", Count = 1, Category = "general" }
+            }.AsReadOnly());
+
+        var wordCloudGen = new Mock<IWordCloudGenerator>();
+        wordCloudGen.Setup(x => x.GenerateImageAsync(It.IsAny<IEnumerable<WordCloudItem>>(), It.IsAny<WordCloudOptions>()))
+            .ReturnsAsync([1, 2, 3]);
+        wordCloudGen.Setup(x => x.GenerateSvgAsync(It.IsAny<IEnumerable<WordCloudItem>>(), It.IsAny<WordCloudOptions>()))
+            .ReturnsAsync("<svg></svg>");
+
+        var service = new WordCloudGenerationService(postService.Object, processedDayRepository.Object, tagAggregator.Object, wordCloudGen.Object, Logger);
+        var result = await service.GenerateAsync(targetDate);
+
+        Assert.Equal(1, result.PostsAnalyzed);
+        Assert.Single(result.Posts);
+        Assert.Equal(300, result.Posts[0].Id);
+        processedDayRepository.Verify(x => x.SaveAsync(It.IsAny<ProcessedDayPosts>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task GenerateAsync_SavesFetchedPostsWhenSnapshotIsMissing()
+    {
+        var targetDate = new DateOnly(2026, 4, 8);
+        var fetchedPosts = new List<Post>
+        {
+            new() { Id = 400, Tags = new PostTags { General = ["fox"] } }
+        }.AsReadOnly();
+
+        var postService = new Mock<IPostSearchService>();
+        postService.Setup(x => x.SearchAllPostsAsync($"date:{targetDate:yyyy-MM-dd}", 10, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(fetchedPosts);
+
+        var processedDayRepository = new Mock<IProcessedDayPostRepository>();
+        processedDayRepository.Setup(x => x.GetByDateAsync(targetDate, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((ProcessedDayPosts?)null);
+
+        var tagAggregator = new Mock<ITagAggregator>();
+        tagAggregator.Setup(x => x.ExtractTagCounts(It.IsAny<IEnumerable<Post>>()))
+            .Returns(new List<TagCount>
+            {
+                new() { TagName = "fox", Count = 1, Category = "general" }
+            }.AsReadOnly());
+
+        var wordCloudGen = new Mock<IWordCloudGenerator>();
+        wordCloudGen.Setup(x => x.GenerateImageAsync(It.IsAny<IEnumerable<WordCloudItem>>(), It.IsAny<WordCloudOptions>()))
+            .ReturnsAsync([1, 2, 3]);
+        wordCloudGen.Setup(x => x.GenerateSvgAsync(It.IsAny<IEnumerable<WordCloudItem>>(), It.IsAny<WordCloudOptions>()))
+            .ReturnsAsync("<svg></svg>");
+
+        var service = new WordCloudGenerationService(postService.Object, processedDayRepository.Object, tagAggregator.Object, wordCloudGen.Object, Logger);
+        var result = await service.GenerateAsync(targetDate);
+
+        Assert.Equal(1, result.PostsAnalyzed);
+        postService.Verify(x => x.SearchAllPostsAsync($"date:{targetDate:yyyy-MM-dd}", 10, It.IsAny<CancellationToken>()), Times.Once);
+        processedDayRepository.Verify(x => x.SaveAsync(It.Is<ProcessedDayPosts>(snapshot =>
+            snapshot.TargetDate == targetDate &&
+            snapshot.PostsCount == 1 &&
+            snapshot.Posts.Single().Id == 400), It.IsAny<CancellationToken>()), Times.Once);
     }
 }

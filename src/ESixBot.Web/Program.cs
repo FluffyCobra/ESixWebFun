@@ -1,12 +1,14 @@
 using ESixBot.Domain.Entities;
 using ESixBot.Domain.Interfaces;
 using ESixBot.Infrastructure;
+using ESixBot.Infrastructure.Options;
 using ESixSharp.Application.Configuration;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddESixBot(
-    configureE621: options => builder.Configuration.GetSection(E621Options.SectionName).Bind(options)
+    configureE621: options => builder.Configuration.GetSection(E621Options.SectionName).Bind(options),
+    configureWordCloudStorage: options => builder.Configuration.GetSection(WordCloudStorageOptions.SectionName).Bind(options)
 );
 
 var app = builder.Build();
