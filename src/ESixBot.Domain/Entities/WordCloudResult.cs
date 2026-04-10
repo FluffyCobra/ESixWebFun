@@ -7,4 +7,5 @@ public class WordCloudResult
     public int TotalTags { get; set; }
     public int PostsAnalyzed { get; set; }
     public DateOnly TargetDate { get; set; }
+    public IReadOnlyList<PostSummary> Posts { get; set; } = [];
 }

@@ -55,13 +55,20 @@ public class WordCloudGenerationService : IWordCloudGenerationService
         var imageData = await _wordCloudGenerator.GenerateImageAsync(items, options);
         var svgContent = await _wordCloudGenerator.GenerateSvgAsync(items, options);
 
+        var postSummaries = posts.Select(p => new PostSummary
+        {
+            Id = p.Id,
+            Tags = p.Tags.GetAllTags().ToList()
+        }).ToList().AsReadOnly();
+
         return new WordCloudResult
         {
             ImageData = imageData,
             SvgContent = svgContent,
             TotalTags = visibleTagCounts.Count,
             PostsAnalyzed = posts.Count,
-            TargetDate = targetDate
+            TargetDate = targetDate,
+            Posts = postSummaries
         };
     }
 }
