@@ -128,4 +128,40 @@ public class WordCloudGenerationServiceTests
         Assert.Equal("dragon", capturedItems[0].Text);
         Assert.Equal(1, result.TotalTags);
     }
+
+    [Fact]
+    public async Task GenerateAsync_PopulatesPostSummaries()
+    {
+        var postService = new Mock<IPostSearchService>();
+        postService.Setup(x => x.SearchAllPostsAsync(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<Post>
+            {
+                new() { Id = 101, Tags = new PostTags { General = ["cat", "cute"], Artist = ["artist1"] } },
+                new() { Id = 202, Tags = new PostTags { General = ["dog"], Species = ["canine"] } }
+            }.AsReadOnly());
+
+        var tagAggregator = new Mock<ITagAggregator>();
+        tagAggregator.Setup(x => x.ExtractTagCounts(It.IsAny<IEnumerable<Post>>()))
+            .Returns(new List<TagCount>
+            {
+                new() { TagName = "cat", Count = 1, Category = "general" }
+            }.AsReadOnly());
+
+        var wordCloudGen = new Mock<IWordCloudGenerator>();
+        wordCloudGen.Setup(x => x.GenerateImageAsync(It.IsAny<IEnumerable<WordCloudItem>>(), It.IsAny<WordCloudOptions>()))
+            .ReturnsAsync([1, 2, 3]);
+        wordCloudGen.Setup(x => x.GenerateSvgAsync(It.IsAny<IEnumerable<WordCloudItem>>(), It.IsAny<WordCloudOptions>()))
+            .ReturnsAsync("<svg></svg>");
+
+        var service = new WordCloudGenerationService(postService.Object, tagAggregator.Object, wordCloudGen.Object);
+        var result = await service.GenerateAsync(new DateOnly(2026, 4, 8));
+
+        Assert.Equal(2, result.Posts.Count);
+        Assert.Equal(101, result.Posts[0].Id);
+        Assert.Contains("cat", result.Posts[0].Tags);
+        Assert.Contains("artist1", result.Posts[0].Tags);
+        Assert.Equal(202, result.Posts[1].Id);
+        Assert.Contains("dog", result.Posts[1].Tags);
+        Assert.Contains("canine", result.Posts[1].Tags);
+    }
 }
