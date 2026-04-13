@@ -33,10 +33,34 @@ public class WordCloudGenerationService : IWordCloudGenerationService
         _logger = logger;
     }
 
-    public async Task<WordCloudResult> GenerateAsync(DateOnly targetDate, CancellationToken cancellationToken = default)
+    [Obsolete("Use GenerateForDateAsync(DateOnly, CancellationToken) for date-based clouds or GenerateAsync(CancellationToken) for popular clouds.")]
+    public Task<WordCloudResult> GenerateAsync(DateOnly targetDate, CancellationToken cancellationToken = default)
+    {
+        return GenerateForDateAsync(targetDate, cancellationToken);
+    }
+
+    public Task<WordCloudResult> GenerateAsync(CancellationToken cancellationToken = default)
+    {
+        return GeneratePopularAsync(cancellationToken);
+    }
+
+    public async Task<WordCloudResult> GenerateForDateAsync(DateOnly targetDate, CancellationToken cancellationToken = default)
     {
         var posts = await GetPostsForDateAsync(targetDate, cancellationToken);
+        return await BuildWordCloudResultAsync(posts, targetDate, cancellationToken);
+    }
 
+    public async Task<WordCloudResult> GeneratePopularAsync(CancellationToken cancellationToken = default)
+    {
+        var posts = await _postSearchService.GetPopularPostsAsync(date: null, scale: "day", cancellationToken);
+        return await BuildWordCloudResultAsync(posts, DateOnly.FromDateTime(DateTime.UtcNow), cancellationToken);
+    }
+
+    private async Task<WordCloudResult> BuildWordCloudResultAsync(
+        IReadOnlyList<Post> posts,
+        DateOnly targetDate,
+        CancellationToken cancellationToken)
+    {
         // Extract and count tags
         var tagCounts = _tagAggregator.ExtractTagCounts(posts);
 
@@ -68,6 +92,7 @@ public class WordCloudGenerationService : IWordCloudGenerationService
         {
             Id = p.Id,
             ImageUrl = p.ImageUrl,
+            OriginalImageUrl = p.OriginalImageUrl,
             Tags = p.Tags.GetAllTags().ToList(),
             TagGroups = BuildTagGroups(p.Tags)
         }).ToList().AsReadOnly();
