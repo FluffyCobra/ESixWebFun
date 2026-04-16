@@ -1,0 +1,90 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+@if (IsOpen)
+{
+    <div class="modal-overlay @(TopLayer ? "top-layer" : null)" @ref="_overlayElement" @onclick="OnClose">
+        <div class="modal-content @ContentClass" role="dialog" aria-modal="true" aria-labelledby="@TitleId" aria-describedby="@DescriptionId" tabindex="-1" @ref="_dialogElement" @onclick:stopPropagation="true">
+            <div class="modal-header">
+                <h3 id="@TitleId">@Title</h3>
+                <button type="button" class="modal-close" aria-label="Close" @ref="_closeButtonElement" @onclick="OnClose">X</button>
+            </div>
+            @if (!string.IsNullOrWhiteSpace(Description))
+            {
+                <p id="@DescriptionId" class="sr-only">@Description</p>
+            }
+            <div class="modal-body @BodyClass">
+                @ChildContent
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private readonly string TitleId = $"modal_{Guid.NewGuid():N}";
+    private readonly string DescriptionId = $"modal_desc_{Guid.NewGuid():N}";
+    private ElementReference _overlayElement;
+    private ElementReference _dialogElement;
+    private ElementReference _closeButtonElement;
+    private IJSObjectReference? _module;
+    private bool _wasOpen;
+
+    [Parameter] public bool IsOpen { get; set; }
+    [Parameter] public string Title { get; set; } = string.Empty;
+    [Parameter] public string? Description { get; set; }
+    [Parameter] public string? ContentClass { get; set; }
+    [Parameter] public string? BodyClass { get; set; }
+    [Parameter] public string? InitialFocusSelector { get; set; }
+    [Parameter] public bool TopLayer { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/components/modals/modalAccessibility.js");
+        }
+
+        if (_module is null)
+        {
+            return;
+        }
+
+        if (IsOpen && !_wasOpen)
+        {
+            await _module.InvokeVoidAsync(
+                "activate",
+                _overlayElement,
+                _dialogElement,
+                _closeButtonElement,
+                InitialFocusSelector,
+                DotNetObjectReference.Create(this));
+        }
+        else if (!IsOpen && _wasOpen)
+        {
+            await _module.InvokeVoidAsync("deactivate", _overlayElement);
+        }
+
+        _wasOpen = IsOpen;
+    }
+
+    [JSInvokable]
+    public Task RequestCloseAsync()
+    {
+        return OnClose.InvokeAsync();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_module is not null)
+        {
+            if (_wasOpen)
+            {
+                await _module.InvokeVoidAsync("deactivate", _overlayElement);
+            }
+
+            await _module.DisposeAsync();
+        }
+    }
+}

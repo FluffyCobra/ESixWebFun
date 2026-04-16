@@ -1,0 +1,29 @@
+@if (!string.IsNullOrWhiteSpace(ImageUrl))
+{
+    <img src="@ImageUrl" alt="@AltText" loading="@(UseOriginal ? "eager" : "lazy")" referrerpolicy="no-referrer" />
+}
+else
+{
+    <div class="post-thumb-fallback">
+        <strong>@(UseOriginal ? "Original image unavailable" : "Preview unavailable")</strong>
+        Post #@Post.Id
+        <small>@FallbackText</small>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public PostViewModel Post { get; set; } = default!;
+    [Parameter] public bool UseOriginal { get; set; }
+
+    private string ImageUrl => UseOriginal
+        ? string.IsNullOrWhiteSpace(Post.OriginalImageUrl) ? Post.ImageUrl : Post.OriginalImageUrl
+        : Post.ImageUrl;
+
+    private string AltText => UseOriginal
+        ? $"Post {Post.Id} original"
+        : $"Post {Post.Id}";
+
+    private string FallbackText => UseOriginal
+        ? "This post may be inaccessible without authenticated e621 credentials, or the original file URL may not be available."
+        : "This usually means the app is not authenticated with e621. Configure E621 username and API key via user secrets for local development to load restricted previews.";
+}

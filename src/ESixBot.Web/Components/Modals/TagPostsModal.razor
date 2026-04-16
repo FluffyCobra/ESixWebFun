@@ -1,0 +1,40 @@
+<ModalShell
+    IsOpen="@IsOpen"
+    Title="Posts with tag:"
+    Description="Review the posts related to the selected tag and choose one to open its detailed metadata dialog."
+    InitialFocusSelector=".post-card"
+    OnClose="OnClose">
+    <section class="modal-panel">
+        <h4>
+            Posts with tag:
+            <span class="selected-tag-label">@SelectedTag</span>
+        </h4>
+
+        @if (Posts.Count == 0)
+        {
+            <div class="panel-empty">No posts found for this tag in the in-memory pool.</div>
+        }
+        else
+        {
+            <div class="post-list">
+                @for (var index = 0; index < Posts.Count; index++)
+                {
+                    <PostCard
+                        Post="@Posts[index]"
+                        Index="@index"
+                        Selected="@(Posts[index].Id == SelectedPostId)"
+                        OnSelected="OnPostSelected" />
+                }
+            </div>
+        }
+    </section>
+</ModalShell>
+
+@code {
+    [Parameter] public bool IsOpen { get; set; }
+    [Parameter] public string? SelectedTag { get; set; }
+    [Parameter] public IReadOnlyList<PostViewModel> Posts { get; set; } = [];
+    [Parameter] public int? SelectedPostId { get; set; }
+    [Parameter] public EventCallback<int> OnPostSelected { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+}

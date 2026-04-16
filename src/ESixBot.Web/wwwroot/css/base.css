@@ -1,0 +1,67 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+    --cloud-panel-width: 960px;
+    --panel-height: 540px;
+}
+
+body {
+    min-height: 100vh;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: #1a1a2e;
+    color: #e0e0e0;
+}
+
+body.modal-scroll-lock {
+    overflow: hidden;
+}
+
+button {
+    padding: 0.5rem 1.5rem;
+    border: none;
+    border-radius: 6px;
+    background: #0f3460;
+    color: #c9f6ff;
+    font-size: 1rem;
+    cursor: pointer;
+    transition: background 0.2s, box-shadow 0.2s, border-color 0.2s;
+}
+
+button:hover { background: #1d5a9b; }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+button:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(157, 246, 255, 0.5);
+}
+
+input[type="date"] {
+    padding: 0.5rem 1rem;
+    border: 1px solid #27568d;
+    border-radius: 6px;
+    background: #16213e;
+    color: #eef6ff;
+    font-size: 1rem;
+}
+
+input[type="date"]:focus-visible {
+    outline: none;
+    border-color: #9df6ff;
+    box-shadow: 0 0 0 3px rgba(157, 246, 255, 0.35);
+}
+
+@keyframes card-reveal {
+    from { opacity: 0; transform: translateY(10px) scale(0.98); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}

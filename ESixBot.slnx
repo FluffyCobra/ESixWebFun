@@ -9,5 +9,6 @@
   <Folder Name="/tests/">
     <Project Path="tests/ESixBot.Application.Tests/ESixBot.Application.Tests.csproj" />
     <Project Path="tests/ESixBot.Infrastructure.Tests/ESixBot.Infrastructure.Tests.csproj" />
+    <Project Path="tests/ESixBot.Web.Tests/ESixBot.Web.Tests.csproj" />
   </Folder>
 </Solution>

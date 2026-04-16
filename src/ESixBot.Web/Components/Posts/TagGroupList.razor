@@ -1,0 +1,33 @@
+@if (Groups.Count == 0)
+{
+    <div class="panel-empty">This post has no tags available.</div>
+}
+else
+{
+    <div class="tag-list">
+        @foreach (var group in Groups)
+        {
+            <section class="tag-group tag-group--@NormalizeClassName(group.CategoryKey)">
+                <div class="tag-group-title">@group.CategoryLabel</div>
+                <div class="tag-group-items">
+                    @foreach (var tag in group.Tags)
+                    {
+                        <span class="tag-item tag-item--@NormalizeClassName(group.CategoryKey)">@tag</span>
+                    }
+                </div>
+            </section>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public IReadOnlyList<PostTagGroupViewModel> Groups { get; set; } = [];
+
+    private static string NormalizeClassName(string? value)
+    {
+        return new string((value ?? string.Empty)
+            .Where(ch => char.IsLetterOrDigit(ch) || ch == '_' || ch == '-')
+            .ToArray())
+            .ToLowerInvariant();
+    }
+}

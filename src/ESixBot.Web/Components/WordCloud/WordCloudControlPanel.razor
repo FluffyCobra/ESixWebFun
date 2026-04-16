@@ -1,0 +1,43 @@
+<div class="top-controls">
+    <div class="controls">
+        <div class="mode-switch" role="group" aria-label="Word cloud mode">
+            <button type="button" class="mode-btn @(SelectedMode == WordCloudMode.Popular ? "active" : null)" @onclick="() => OnModeChanged.InvokeAsync(WordCloudMode.Popular)">Popular</button>
+            <button type="button" class="mode-btn @(SelectedMode == WordCloudMode.Date ? "active" : null)" @onclick="() => OnModeChanged.InvokeAsync(WordCloudMode.Date)">By Date</button>
+        </div>
+        <div class="date-wrap @(SelectedMode == WordCloudMode.Date ? "is-visible" : null)">
+            <input type="date" value="@SelectedDate" @onchange="HandleDateChanged" />
+        </div>
+        <button type="button" disabled="@IsLoading" @onclick="OnGenerate">Generate Word Cloud</button>
+    </div>
+
+    @if (IsLoading)
+    {
+        <div class="loading" role="status" aria-live="polite">Generating word cloud... This may take a moment.</div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(ErrorMessage))
+    {
+        <div class="error" role="alert" aria-live="assertive">@ErrorMessage</div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(StatsText))
+    {
+        <div class="stats" role="status" aria-live="polite">@StatsText</div>
+    }
+</div>
+
+@code {
+    [Parameter] public WordCloudMode SelectedMode { get; set; }
+    [Parameter] public string SelectedDate { get; set; } = string.Empty;
+    [Parameter] public bool IsLoading { get; set; }
+    [Parameter] public string? ErrorMessage { get; set; }
+    [Parameter] public string? StatsText { get; set; }
+    [Parameter] public EventCallback OnGenerate { get; set; }
+    [Parameter] public EventCallback<WordCloudMode> OnModeChanged { get; set; }
+    [Parameter] public EventCallback<string> OnDateChanged { get; set; }
+
+    private Task HandleDateChanged(ChangeEventArgs args)
+    {
+        return OnDateChanged.InvokeAsync(args.Value?.ToString() ?? string.Empty);
+    }
+}

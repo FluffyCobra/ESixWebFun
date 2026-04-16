@@ -1,0 +1,58 @@
+using AngleSharp.Dom;
+using Bunit;
+using ESixBot.Web.Components.Modals;
+using ESixBot.Web.Models;
+
+namespace ESixBot.Web.Tests.Modals;
+
+public sealed class TagPostsModalTests : TestContext
+{
+    [Fact]
+    public void Render_OpenTagPostsModal_RendersDialogDescriptionAndSelectedCardState()
+    {
+        var module = JSInterop.SetupModule("./js/components/modals/modalAccessibility.js");
+        module.SetupVoid("activate", _ => true);
+        module.SetupVoid("deactivate", _ => true);
+
+        var posts = new[]
+        {
+            new PostViewModel
+            {
+                Id = 42,
+                Tags = ["wolf", "night"],
+                TagGroups = []
+            }
+        };
+
+        var cut = RenderComponent<TagPostsModal>(parameters => parameters
+            .Add(component => component.IsOpen, true)
+            .Add(component => component.SelectedTag, "wolf")
+            .Add(component => component.Posts, posts)
+            .Add(component => component.SelectedPostId, 42));
+
+        var dialog = cut.Find("[role='dialog']");
+        var describedById = dialog.GetAttribute("aria-describedby");
+
+        Assert.False(string.IsNullOrWhiteSpace(describedById));
+        Assert.Contains("Review the posts related to the selected tag", cut.Markup);
+
+        var postCard = cut.Find("button.post-card");
+        Assert.Equal("true", postCard.GetAttribute("aria-pressed"));
+        Assert.Contains("selected", postCard.GetAttribute("class") ?? string.Empty);
+        Assert.Contains("Press Enter to reopen the post details dialog", postCard.GetAttribute("aria-label"));
+    }
+
+    [Fact]
+    public void Render_ClosedTagPostsModal_DoesNotRenderDialog()
+    {
+        var module = JSInterop.SetupModule("./js/components/modals/modalAccessibility.js");
+        module.SetupVoid("activate", _ => true);
+        module.SetupVoid("deactivate", _ => true);
+
+        var cut = RenderComponent<TagPostsModal>(parameters => parameters
+            .Add(component => component.IsOpen, false)
+            .Add(component => component.SelectedTag, "wolf"));
+
+        Assert.Empty(cut.FindAll("[role='dialog']"));
+    }
+}

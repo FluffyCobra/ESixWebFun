@@ -1,0 +1,26 @@
+<button
+    type="button"
+    class="post-card @(Selected ? "selected" : null)"
+    style="--stagger:@Index;"
+    aria-pressed="@(Selected ? "true" : "false")"
+    aria-label="@AriaLabel"
+    @onclick="() => OnSelected.InvokeAsync(Post.Id)">
+    <div class="post-thumb">
+        <PostThumbnail Post="Post" />
+    </div>
+    <div class="post-card-meta">
+        <span>Post #@Post.Id</span>
+        <span>@Post.Tags.Count tags</span>
+    </div>
+</button>
+
+@code {
+    [Parameter, EditorRequired] public PostViewModel Post { get; set; } = default!;
+    [Parameter] public bool Selected { get; set; }
+    [Parameter] public int Index { get; set; }
+    [Parameter] public EventCallback<int> OnSelected { get; set; }
+
+    private string AriaLabel => Selected
+        ? $"Post {Post.Id}, {Post.Tags.Count} tags, selected. Press Enter to reopen the post details dialog."
+        : $"Post {Post.Id}, {Post.Tags.Count} tags. Press Enter to open the post details dialog.";
+}

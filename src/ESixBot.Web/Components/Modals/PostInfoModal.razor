@@ -1,0 +1,33 @@
+<ModalShell
+    IsOpen="@IsOpen"
+    Title="@(Post is null ? string.Empty : $"Post #{Post.Id}")"
+    Description="Inspect the selected post preview, metadata summary, and tag groups before returning to the post list."
+    ContentClass="post-info-modal-content"
+    BodyClass="post-info-layout"
+    InitialFocusSelector=".modal-close"
+    TopLayer="true"
+    OnClose="OnClose">
+    @if (Post is not null)
+    {
+        <section class="modal-panel post-info-main-panel">
+            <div class="post-info-meta">
+                <span>@Post.Tags.Count tags</span>
+                <span>From tag: @SelectedTag</span>
+            </div>
+            <div class="post-info-thumb">
+                <PostThumbnail Post="Post" UseOriginal="true" />
+            </div>
+        </section>
+        <section class="modal-panel">
+            <h4>Post tags</h4>
+            <TagGroupList Groups="@Post.TagGroups" />
+        </section>
+    }
+</ModalShell>
+
+@code {
+    [Parameter] public bool IsOpen { get; set; }
+    [Parameter] public PostViewModel? Post { get; set; }
+    [Parameter] public string? SelectedTag { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+}

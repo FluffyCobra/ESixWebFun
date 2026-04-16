@@ -1,0 +1,122 @@
+@page "/"
+@implements IDisposable
+@inject IWordCloudGenerationService WordCloudGenerationService
+@inject WordCloudUiState State
+@inject WordCloudViewModelMapper Mapper
+
+<PageTitle>ESixBot - Word Cloud Generator</PageTitle>
+
+<WordCloudControlPanel
+    SelectedMode="@State.SelectedMode"
+    SelectedDate="@State.SelectedDate"
+    IsLoading="@State.IsLoading"
+    ErrorMessage="@State.ErrorMessage"
+    StatsText="@State.StatsText"
+    OnGenerate="GenerateAsync"
+    OnModeChanged="HandleModeChanged"
+    OnDateChanged="HandleDateChanged" />
+
+@if (State.Result is not null)
+{
+    <WordCloudSvgViewer
+        SvgContent="@State.Result.SvgContent"
+        SelectedTag="@State.SelectedTag"
+        OnTagSelected="HandleTagSelected" />
+}
+
+<TagPostsModal
+    IsOpen="@State.IsTagModalOpen"
+    SelectedTag="@State.SelectedTag"
+    Posts="@State.SelectedTagPosts"
+    SelectedPostId="@State.SelectedPostId"
+    OnPostSelected="HandlePostSelected"
+    OnClose="CloseTagModal" />
+
+<PostInfoModal
+    IsOpen="@State.IsPostInfoModalOpen"
+    Post="@State.SelectedPost"
+    SelectedTag="@State.SelectedTag"
+    OnClose="ClosePostInfoModal" />
+
+@code {
+    protected override void OnInitialized()
+    {
+        State.Changed += HandleStateChanged;
+    }
+
+    private async Task GenerateAsync()
+    {
+        State.StartLoading();
+
+        try
+        {
+            WordCloudResult result;
+            if (State.SelectedMode == WordCloudMode.Date)
+            {
+                if (!DateOnly.TryParse(State.SelectedDate, out var targetDate))
+                {
+                    State.SetError("Invalid date format. Use YYYY-MM-DD.");
+                    return;
+                }
+
+                result = await WordCloudGenerationService.GenerateForDateAsync(targetDate);
+            }
+            else
+            {
+                result = await WordCloudGenerationService.GeneratePopularAsync();
+            }
+
+            State.SetResult(Mapper.ToPageResult(result, State.SelectedMode));
+        }
+        catch (Exception ex)
+        {
+            State.SetError($"Error: {ex.Message}");
+        }
+    }
+
+    private Task HandleModeChanged(WordCloudMode mode)
+    {
+        State.SetMode(mode);
+        return Task.CompletedTask;
+    }
+
+    private Task HandleDateChanged(string value)
+    {
+        State.SetDate(value);
+        return Task.CompletedTask;
+    }
+
+    private Task HandleTagSelected(string tag)
+    {
+        State.SelectTag(tag);
+        return Task.CompletedTask;
+    }
+
+    private Task HandlePostSelected(int postId)
+    {
+        State.SelectPost(postId);
+        return Task.CompletedTask;
+    }
+
+    private Task CloseTagModal()
+    {
+        State.CloseTagModal();
+        return Task.CompletedTask;
+    }
+
+    private Task ClosePostInfoModal()
+    {
+        State.ClosePostInfoModal();
+        return Task.CompletedTask;
+    }
+
+    private void HandleStateChanged()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        State.Changed -= HandleStateChanged;
+    }
+}

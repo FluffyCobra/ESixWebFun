@@ -1,0 +1,20 @@
+.top-controls { max-width: 1440px; margin: 2rem auto 1rem; padding: 0 1rem; text-align: center; }
+.controls { display: flex; gap: 1rem; align-items: center; justify-content: center; margin-bottom: 1rem; flex-wrap: wrap; }
+.mode-switch { display: inline-flex; border: 1px solid #27568d; border-radius: 8px; overflow: hidden; background: rgba(11, 25, 52, 0.72); }
+.mode-btn {
+    border: none;
+    border-right: 1px solid #27568d;
+    border-radius: 0;
+    background: transparent;
+    color: #d6e7ff;
+    padding: 0.5rem 0.9rem;
+    cursor: pointer;
+}
+.mode-btn:last-child { border-right: none; }
+.mode-btn.active { background: #16528d; color: #effbff; }
+.mode-btn:focus-visible { position: relative; z-index: 1; }
+.date-wrap { display: none; }
+.date-wrap.is-visible { display: block; }
+.stats { margin: 0.5rem 0; color: #d6e7ff; }
+.loading { color: #8feeff; margin: 1rem 0; }
+.error { color: #ff9c9c; margin: 1rem 0; }

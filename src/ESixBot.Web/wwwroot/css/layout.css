@@ -1,0 +1,12 @@
+.app-header { background: #16213e; padding: 1.5rem; text-align: center; border-bottom: 2px solid #0f3460; }
+.app-header h1 { color: #00d4ff; font-size: 1.8rem; }
+
+.main-layout { max-width: 1100px; margin: 0 auto; padding: 0 1rem 2rem; }
+.cloud-area { width: 100%; max-width: var(--cloud-panel-width); margin: 0 auto; }
+.panel-border { border: 2px solid #0f3460; border-radius: 8px; background: transparent; }
+.panel-empty { color: #93a2c4; font-size: 0.82rem; line-height: 1.45; }
+
+@media (max-width: 840px) {
+    .svg-view { height: auto; }
+    .svg-view svg { height: auto; }
+}
