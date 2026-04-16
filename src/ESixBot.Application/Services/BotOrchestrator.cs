@@ -1,5 +1,6 @@
 using ESixBot.Domain.Entities;
 using ESixBot.Domain.Interfaces;
+using ESixSharp.Domain.Enums;
 
 namespace ESixBot.Application.Services;
 
@@ -27,7 +28,7 @@ public class BotOrchestrator : IBotOrchestrator
         try
         {
             // Step 1-3: Fetch posts, extract tags, generate word cloud
-            var result = await _wordCloudService.GenerateAsync(targetDate, cancellationToken);
+            var result = await _wordCloudService.GenerateForDateAsync(targetDate, ApiSiteVariant.Safe, cancellationToken);
             job.TagsCollected = result.TotalTags;
             job.PostsProcessed = result.PostsAnalyzed;
 
