@@ -2,6 +2,7 @@ using AngleSharp.Dom;
 using Bunit;
 using ESixBot.Web.Components.Modals;
 using ESixBot.Web.Models;
+using ESixSharp.Domain.Enums;
 
 namespace ESixBot.Web.Tests.Modals;
 
@@ -19,6 +20,7 @@ public sealed class TagPostsModalTests : TestContext
             new PostViewModel
             {
                 Id = 42,
+                Rating = Rating.Safe,
                 Tags = ["wolf", "night"],
                 TagGroups = []
             }
@@ -32,14 +34,19 @@ public sealed class TagPostsModalTests : TestContext
 
         var dialog = cut.Find("[role='dialog']");
         var describedById = dialog.GetAttribute("aria-describedby");
+        var body = cut.Find(".modal-body");
 
         Assert.False(string.IsNullOrWhiteSpace(describedById));
         Assert.Contains("Review the posts related to the selected tag", cut.Markup);
+        Assert.Contains("tag-posts-layout", body.GetAttribute("class") ?? string.Empty);
 
         var postCard = cut.Find("button.post-card");
         Assert.Equal("true", postCard.GetAttribute("aria-pressed"));
         Assert.Contains("selected", postCard.GetAttribute("class") ?? string.Empty);
         Assert.Contains("Press Enter to reopen the post details dialog", postCard.GetAttribute("aria-label"));
+        Assert.Contains("1 post(s) shown in this selection.", cut.Markup);
+        Assert.NotNull(cut.Find(".tag-posts-panel"));
+        Assert.NotNull(cut.Find(".tag-posts-sticky-header"));
     }
 
     [Fact]

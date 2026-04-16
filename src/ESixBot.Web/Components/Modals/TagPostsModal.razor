@@ -2,13 +2,17 @@
     IsOpen="@IsOpen"
     Title="Posts with tag:"
     Description="Review the posts related to the selected tag and choose one to open its detailed metadata dialog."
+    BodyClass="tag-posts-layout"
     InitialFocusSelector=".post-card"
     OnClose="OnClose">
-    <section class="modal-panel">
-        <h4>
-            Posts with tag:
-            <span class="selected-tag-label">@SelectedTag</span>
-        </h4>
+    <section class="modal-panel tag-posts-panel">
+        <div class="tag-posts-sticky-header">
+            <h4>
+                Posts with tag:
+                <span class="selected-tag-label">@SelectedTag</span>
+            </h4>
+            <p class="panel-description">@Posts.Count post(s) shown in this selection.</p>
+        </div>
 
         @if (Posts.Count == 0)
         {
