@@ -2,6 +2,7 @@ using ESixBot.Domain.Entities;
 using ESixBot.Infrastructure.Options;
 using ESixBot.Infrastructure.Persistence;
 using ESixSharp.Domain.Entities;
+using ESixSharp.Domain.Enums;
 using Microsoft.Extensions.Options;
 
 namespace ESixBot.Infrastructure.Tests;
@@ -25,6 +26,7 @@ public class ProcessedDayPostRepositoryTests : IDisposable
         await repository.SaveAsync(new ProcessedDayPosts
         {
             TargetDate = targetDate,
+            ApiSiteVariant = ApiSiteVariant.Safe,
             Posts = new List<Post>
             {
                 new()
@@ -43,10 +45,11 @@ public class ProcessedDayPostRepositoryTests : IDisposable
             SchemaVersion = 1
         });
 
-        var snapshot = await repository.GetByDateAsync(targetDate);
+        var snapshot = await repository.GetByDateAsync(targetDate, ApiSiteVariant.Safe);
 
         Assert.NotNull(snapshot);
         Assert.Equal(targetDate, snapshot!.TargetDate);
+        Assert.Equal(ApiSiteVariant.Safe, snapshot.ApiSiteVariant);
         Assert.Equal(1, snapshot.PostsCount);
         Assert.Single(snapshot.Posts);
         Assert.Equal(123, snapshot.Posts[0].Id);
@@ -65,6 +68,7 @@ public class ProcessedDayPostRepositoryTests : IDisposable
         await repository.SaveAsync(new ProcessedDayPosts
         {
             TargetDate = targetDate,
+            ApiSiteVariant = ApiSiteVariant.Safe,
             Posts = new List<Post> { new() { Id = 1, Tags = new PostTags { General = ["cat"] } } }.AsReadOnly(),
             PostsCount = 1,
             CachedAtUtc = DateTime.UtcNow,
@@ -74,18 +78,55 @@ public class ProcessedDayPostRepositoryTests : IDisposable
         await repository.SaveAsync(new ProcessedDayPosts
         {
             TargetDate = targetDate,
+            ApiSiteVariant = ApiSiteVariant.Safe,
             Posts = new List<Post> { new() { Id = 2, Tags = new PostTags { General = ["dog"] } } }.AsReadOnly(),
             PostsCount = 1,
             CachedAtUtc = DateTime.UtcNow,
             SchemaVersion = 1
         });
 
-        var snapshot = await repository.GetByDateAsync(targetDate);
+        var snapshot = await repository.GetByDateAsync(targetDate, ApiSiteVariant.Safe);
 
         Assert.NotNull(snapshot);
         Assert.Single(snapshot!.Posts);
         Assert.Equal(2, snapshot.Posts[0].Id);
         Assert.Contains("dog", snapshot.Posts[0].Tags.General);
+    }
+
+    [Fact]
+    public async Task SaveAsync_SameDateDifferentVariant_StoresIndependentSnapshots()
+    {
+        var databasePath = Path.Combine(_tempDirectory, "wordcloud.db");
+        var repository = CreateRepository(databasePath);
+        var targetDate = new DateOnly(2026, 4, 8);
+
+        await repository.SaveAsync(new ProcessedDayPosts
+        {
+            TargetDate = targetDate,
+            ApiSiteVariant = ApiSiteVariant.Safe,
+            Posts = new List<Post> { new() { Id = 10, Tags = new PostTags { General = ["safe"] } } }.AsReadOnly(),
+            PostsCount = 1,
+            CachedAtUtc = DateTime.UtcNow,
+            SchemaVersion = 1
+        });
+
+        await repository.SaveAsync(new ProcessedDayPosts
+        {
+            TargetDate = targetDate,
+            ApiSiteVariant = ApiSiteVariant.UnsafeNsfw,
+            Posts = new List<Post> { new() { Id = 20, Tags = new PostTags { General = ["unsafe"] } } }.AsReadOnly(),
+            PostsCount = 1,
+            CachedAtUtc = DateTime.UtcNow,
+            SchemaVersion = 1
+        });
+
+        var safeSnapshot = await repository.GetByDateAsync(targetDate, ApiSiteVariant.Safe);
+        var unsafeSnapshot = await repository.GetByDateAsync(targetDate, ApiSiteVariant.UnsafeNsfw);
+
+        Assert.NotNull(safeSnapshot);
+        Assert.NotNull(unsafeSnapshot);
+        Assert.Equal(10, safeSnapshot!.Posts.Single().Id);
+        Assert.Equal(20, unsafeSnapshot!.Posts.Single().Id);
     }
 
     private static SqliteProcessedDayPostRepository CreateRepository(string databasePath)

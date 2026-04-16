@@ -1,5 +1,9 @@
 <div class="top-controls">
     <div class="controls">
+        <div class="mode-switch" role="group" aria-label="API site variant">
+            <button type="button" class="mode-btn @(SelectedApiSiteVariant == ApiSiteVariant.Safe ? "active" : null)" @onclick="() => OnApiSiteVariantChanged.InvokeAsync(ApiSiteVariant.Safe)">SAFE</button>
+            <button type="button" class="mode-btn @(SelectedApiSiteVariant == ApiSiteVariant.UnsafeNsfw ? "active" : null)" @onclick="() => OnApiSiteVariantChanged.InvokeAsync(ApiSiteVariant.UnsafeNsfw)">UNSAFE/NSFW</button>
+        </div>
         <div class="mode-switch" role="group" aria-label="Word cloud mode">
             <button type="button" class="mode-btn @(SelectedMode == WordCloudMode.Popular ? "active" : null)" @onclick="() => OnModeChanged.InvokeAsync(WordCloudMode.Popular)">Popular</button>
             <button type="button" class="mode-btn @(SelectedMode == WordCloudMode.Date ? "active" : null)" @onclick="() => OnModeChanged.InvokeAsync(WordCloudMode.Date)">By Date</button>
@@ -28,11 +32,13 @@
 
 @code {
     [Parameter] public WordCloudMode SelectedMode { get; set; }
+    [Parameter] public ApiSiteVariant SelectedApiSiteVariant { get; set; } = ApiSiteVariant.Safe;
     [Parameter] public string SelectedDate { get; set; } = string.Empty;
     [Parameter] public bool IsLoading { get; set; }
     [Parameter] public string? ErrorMessage { get; set; }
     [Parameter] public string? StatsText { get; set; }
     [Parameter] public EventCallback OnGenerate { get; set; }
+    [Parameter] public EventCallback<ApiSiteVariant> OnApiSiteVariantChanged { get; set; }
     [Parameter] public EventCallback<WordCloudMode> OnModeChanged { get; set; }
     [Parameter] public EventCallback<string> OnDateChanged { get; set; }
 

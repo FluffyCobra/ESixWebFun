@@ -1,4 +1,5 @@
 using ESixBot.Web.Models;
+using ESixSharp.Domain.Enums;
 
 namespace ESixBot.Web.Services;
 
@@ -7,6 +8,7 @@ public sealed class WordCloudUiState
     public event Action? Changed;
 
     public WordCloudMode SelectedMode { get; private set; } = WordCloudMode.Popular;
+    public ApiSiteVariant SelectedApiSiteVariant { get; private set; } = ApiSiteVariant.Safe;
     public string SelectedDate { get; private set; } = DateOnly.FromDateTime(DateTime.Today.AddDays(-1)).ToString("yyyy-MM-dd");
     public bool IsLoading { get; private set; }
     public string? ErrorMessage { get; private set; }
@@ -37,6 +39,17 @@ public sealed class WordCloudUiState
         }
 
         SelectedMode = mode;
+        NotifyChanged();
+    }
+
+    public void SetApiSiteVariant(ApiSiteVariant apiSiteVariant)
+    {
+        if (SelectedApiSiteVariant == apiSiteVariant)
+        {
+            return;
+        }
+
+        SelectedApiSiteVariant = apiSiteVariant;
         NotifyChanged();
     }
 

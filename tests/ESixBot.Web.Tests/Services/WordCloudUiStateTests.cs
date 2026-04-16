@@ -1,5 +1,6 @@
 using ESixBot.Web.Models;
 using ESixBot.Web.Services;
+using ESixSharp.Domain.Enums;
 
 namespace ESixBot.Web.Tests.Services;
 
@@ -84,5 +85,17 @@ public sealed class WordCloudUiStateTests
         Assert.Null(state.ErrorMessage);
         Assert.Null(state.Result);
         Assert.True(changedCalls >= 2);
+    }
+
+    [Fact]
+    public void DefaultsToSafeApiSiteVariant_AndAllowsSwitching()
+    {
+        var state = new WordCloudUiState();
+
+        Assert.Equal(ApiSiteVariant.Safe, state.SelectedApiSiteVariant);
+
+        state.SetApiSiteVariant(ApiSiteVariant.UnsafeNsfw);
+
+        Assert.Equal(ApiSiteVariant.UnsafeNsfw, state.SelectedApiSiteVariant);
     }
 }

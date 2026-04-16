@@ -8,11 +8,13 @@
 
 <WordCloudControlPanel
     SelectedMode="@State.SelectedMode"
+    SelectedApiSiteVariant="@State.SelectedApiSiteVariant"
     SelectedDate="@State.SelectedDate"
     IsLoading="@State.IsLoading"
     ErrorMessage="@State.ErrorMessage"
     StatsText="@State.StatsText"
     OnGenerate="GenerateAsync"
+    OnApiSiteVariantChanged="HandleApiSiteVariantChanged"
     OnModeChanged="HandleModeChanged"
     OnDateChanged="HandleDateChanged" />
 
@@ -59,11 +61,11 @@
                     return;
                 }
 
-                result = await WordCloudGenerationService.GenerateForDateAsync(targetDate);
+                result = await WordCloudGenerationService.GenerateForDateAsync(targetDate, State.SelectedApiSiteVariant);
             }
             else
             {
-                result = await WordCloudGenerationService.GeneratePopularAsync();
+                result = await WordCloudGenerationService.GeneratePopularAsync(State.SelectedApiSiteVariant);
             }
 
             State.SetResult(Mapper.ToPageResult(result, State.SelectedMode));
@@ -77,6 +79,12 @@
     private Task HandleModeChanged(WordCloudMode mode)
     {
         State.SetMode(mode);
+        return Task.CompletedTask;
+    }
+
+    private Task HandleApiSiteVariantChanged(ApiSiteVariant apiSiteVariant)
+    {
+        State.SetApiSiteVariant(apiSiteVariant);
         return Task.CompletedTask;
     }
 

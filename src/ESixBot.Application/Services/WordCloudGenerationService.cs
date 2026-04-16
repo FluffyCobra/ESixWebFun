@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using ESixBot.Domain.Entities;
 using ESixBot.Domain.Interfaces;
 using ESixSharp.Domain.Entities;
+using ESixSharp.Domain.Enums;
 using ESixSharp.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
 using WordCloudNet.Domain.Interfaces;
@@ -11,7 +12,7 @@ namespace ESixBot.Application.Services;
 
 public class WordCloudGenerationService : IWordCloudGenerationService
 {
-    private static readonly ConcurrentDictionary<DateOnly, SemaphoreSlim> ProcessedDayLocks = new();
+    private static readonly ConcurrentDictionary<(DateOnly TargetDate, ApiSiteVariant ApiSiteVariant), SemaphoreSlim> ProcessedDayLocks = new();
 
     private readonly IPostSearchService _postSearchService;
     private readonly IProcessedDayPostRepository _processedDayPostRepository;
@@ -33,26 +34,20 @@ public class WordCloudGenerationService : IWordCloudGenerationService
         _logger = logger;
     }
 
-    [Obsolete("Use GenerateForDateAsync(DateOnly, CancellationToken) for date-based clouds or GenerateAsync(CancellationToken) for popular clouds.")]
-    public Task<WordCloudResult> GenerateAsync(DateOnly targetDate, CancellationToken cancellationToken = default)
-    {
-        return GenerateForDateAsync(targetDate, cancellationToken);
-    }
-
     public Task<WordCloudResult> GenerateAsync(CancellationToken cancellationToken = default)
     {
-        return GeneratePopularAsync(cancellationToken);
+        return GeneratePopularAsync(ApiSiteVariant.Safe, cancellationToken);
     }
 
-    public async Task<WordCloudResult> GenerateForDateAsync(DateOnly targetDate, CancellationToken cancellationToken = default)
+    public async Task<WordCloudResult> GenerateForDateAsync(DateOnly targetDate, ApiSiteVariant apiSiteVariant = ApiSiteVariant.Safe, CancellationToken cancellationToken = default)
     {
-        var posts = await GetPostsForDateAsync(targetDate, cancellationToken);
+        var posts = await GetPostsForDateAsync(targetDate, apiSiteVariant, cancellationToken);
         return await BuildWordCloudResultAsync(posts, targetDate, cancellationToken);
     }
 
-    public async Task<WordCloudResult> GeneratePopularAsync(CancellationToken cancellationToken = default)
+    public async Task<WordCloudResult> GeneratePopularAsync(ApiSiteVariant apiSiteVariant = ApiSiteVariant.Safe, CancellationToken cancellationToken = default)
     {
-        var posts = await _postSearchService.GetPopularPostsAsync(date: null, scale: "day", cancellationToken);
+        var posts = await _postSearchService.GetPopularPostsAsync(date: null, scale: "day", apiSiteVariant, cancellationToken);
         return await BuildWordCloudResultAsync(posts, DateOnly.FromDateTime(DateTime.UtcNow), cancellationToken);
     }
 
@@ -108,42 +103,44 @@ public class WordCloudGenerationService : IWordCloudGenerationService
         };
     }
 
-    private async Task<IReadOnlyList<Post>> GetPostsForDateAsync(DateOnly targetDate, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<Post>> GetPostsForDateAsync(DateOnly targetDate, ApiSiteVariant apiSiteVariant, CancellationToken cancellationToken)
     {
-        var cachedSnapshot = await _processedDayPostRepository.GetByDateAsync(targetDate, cancellationToken);
+        var cachedSnapshot = await _processedDayPostRepository.GetByDateAsync(targetDate, apiSiteVariant, cancellationToken);
         if (cachedSnapshot is not null)
         {
-            _logger.LogInformation("Word cloud cache hit for {TargetDate} with {PostsCount} posts.", targetDate, cachedSnapshot.PostsCount);
+            _logger.LogInformation("Word cloud cache hit for {TargetDate} and {ApiSiteVariant} with {PostsCount} posts.", targetDate, apiSiteVariant, cachedSnapshot.PostsCount);
             return cachedSnapshot.Posts;
         }
 
-        _logger.LogInformation("Word cloud cache miss for {TargetDate}. Fetching posts from e621.", targetDate);
+        _logger.LogInformation("Word cloud cache miss for {TargetDate} and {ApiSiteVariant}. Fetching posts from source API.", targetDate, apiSiteVariant);
 
-        var dayLock = ProcessedDayLocks.GetOrAdd(targetDate, _ => new SemaphoreSlim(1, 1));
+        var cacheKey = (targetDate, apiSiteVariant);
+        var dayLock = ProcessedDayLocks.GetOrAdd(cacheKey, _ => new SemaphoreSlim(1, 1));
         await dayLock.WaitAsync(cancellationToken);
 
         try
         {
-            cachedSnapshot = await _processedDayPostRepository.GetByDateAsync(targetDate, cancellationToken);
+            cachedSnapshot = await _processedDayPostRepository.GetByDateAsync(targetDate, apiSiteVariant, cancellationToken);
             if (cachedSnapshot is not null)
             {
-                _logger.LogInformation("Word cloud cache hit for {TargetDate} after waiting on in-flight generation.", targetDate);
+                _logger.LogInformation("Word cloud cache hit for {TargetDate} and {ApiSiteVariant} after waiting on in-flight generation.", targetDate, apiSiteVariant);
                 return cachedSnapshot.Posts;
             }
 
             var dateTag = $"date:{targetDate:yyyy-MM-dd}";
-            var posts = await _postSearchService.SearchAllPostsAsync(dateTag, maxPages: 10, cancellationToken);
+            var posts = await _postSearchService.SearchAllPostsAsync(dateTag, maxPages: 10, apiSiteVariant, cancellationToken);
             var postSnapshot = posts.ToList().AsReadOnly();
 
             await _processedDayPostRepository.SaveAsync(new ProcessedDayPosts
             {
                 TargetDate = targetDate,
+                ApiSiteVariant = apiSiteVariant,
                 Posts = postSnapshot,
                 PostsCount = postSnapshot.Count,
                 CachedAtUtc = DateTime.UtcNow
             }, cancellationToken);
 
-            _logger.LogInformation("Word cloud cache populated for {TargetDate} with {PostsCount} posts.", targetDate, postSnapshot.Count);
+            _logger.LogInformation("Word cloud cache populated for {TargetDate} and {ApiSiteVariant} with {PostsCount} posts.", targetDate, apiSiteVariant, postSnapshot.Count);
 
             return postSnapshot;
         }
