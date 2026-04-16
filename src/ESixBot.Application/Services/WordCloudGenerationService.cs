@@ -88,6 +88,7 @@ public class WordCloudGenerationService : IWordCloudGenerationService
             Id = p.Id,
             ImageUrl = p.ImageUrl,
             OriginalImageUrl = p.OriginalImageUrl,
+            Rating = p.Rating,
             Tags = p.Tags.GetAllTags().ToList(),
             TagGroups = BuildTagGroups(p.Tags)
         }).ToList().AsReadOnly();

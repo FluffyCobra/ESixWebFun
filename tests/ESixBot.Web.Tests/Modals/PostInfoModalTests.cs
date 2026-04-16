@@ -1,6 +1,7 @@
 using Bunit;
 using ESixBot.Web.Components.Modals;
 using ESixBot.Web.Models;
+using ESixSharp.Domain.Enums;
 
 namespace ESixBot.Web.Tests.Modals;
 
@@ -16,6 +17,7 @@ public sealed class PostInfoModalTests : TestContext
         var post = new PostViewModel
         {
             Id = 99,
+            Rating = Rating.Questionable,
             Tags = ["fox", "forest"],
             TagGroups =
             [
@@ -39,6 +41,7 @@ public sealed class PostInfoModalTests : TestContext
         Assert.False(string.IsNullOrWhiteSpace(dialog.GetAttribute("aria-describedby")));
         Assert.Contains("Inspect the selected post preview", cut.Markup);
         Assert.Contains("Post #99", cut.Markup);
+        Assert.Contains("Rating: Questionable", cut.Markup);
         Assert.Contains("From tag: fox", cut.Markup);
         Assert.Contains("Post tags", cut.Markup);
     }

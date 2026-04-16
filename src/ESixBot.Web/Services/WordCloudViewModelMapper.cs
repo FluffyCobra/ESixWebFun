@@ -25,6 +25,7 @@ public sealed class WordCloudViewModelMapper
             Id = post.Id,
             ImageUrl = post.ImageUrl,
             OriginalImageUrl = post.OriginalImageUrl,
+            Rating = post.Rating,
             Tags = post.Tags.ToArray(),
             TagGroups = post.TagGroups.Select(ToTagGroupViewModel).ToArray()
         };
