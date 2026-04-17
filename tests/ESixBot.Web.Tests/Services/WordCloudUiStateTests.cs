@@ -63,12 +63,18 @@ public sealed class WordCloudUiStateTests
 
         state.SelectTag("wolf");
         state.SelectPost(1);
+        state.StartPostDetailsLoading();
+        state.SetPostDetails(new PostDetailsViewModel
+        {
+            Comments = [new PostCommentViewModel { Id = 4, Body = "loaded" }]
+        });
         state.CloseTagModal();
 
         Assert.False(state.IsTagModalOpen);
         Assert.False(state.IsPostInfoModalOpen);
         Assert.Null(state.SelectedTag);
         Assert.Null(state.SelectedPostId);
+        Assert.Null(state.SelectedPostDetails);
     }
 
     [Fact]
@@ -85,6 +91,69 @@ public sealed class WordCloudUiStateTests
         Assert.Null(state.ErrorMessage);
         Assert.Null(state.Result);
         Assert.True(changedCalls >= 2);
+    }
+
+    [Fact]
+    public void StartPostDetailsLoading_TracksLifecycleAndStoresDetails()
+    {
+        var state = new WordCloudUiState();
+        state.SetResult(new WordCloudPageResult
+        {
+            Posts =
+            [
+                new PostViewModel
+                {
+                    Id = 2,
+                    Tags = ["fox"],
+                    TagGroups = []
+                }
+            ]
+        });
+
+        state.SelectPost(2);
+        state.StartPostDetailsLoading();
+
+        Assert.True(state.IsPostDetailsLoading);
+        Assert.Null(state.SelectedPostDetails);
+
+        state.SetPostDetails(new PostDetailsViewModel
+        {
+            Comments = [new PostCommentViewModel { Id = 8, Body = "hello" }]
+        });
+
+        Assert.False(state.IsPostDetailsLoading);
+        Assert.NotNull(state.SelectedPostDetails);
+        Assert.Single(state.SelectedPostDetails!.Comments);
+    }
+
+    [Fact]
+    public void SetPostDetailsError_ClearsLoadedDetails()
+    {
+        var state = new WordCloudUiState();
+        state.SetResult(new WordCloudPageResult
+        {
+            Posts =
+            [
+                new PostViewModel
+                {
+                    Id = 3,
+                    Tags = ["fox"],
+                    TagGroups = []
+                }
+            ]
+        });
+
+        state.SelectPost(3);
+        state.SetPostDetails(new PostDetailsViewModel
+        {
+            Comments = [new PostCommentViewModel { Id = 9, Body = "before error" }]
+        });
+
+        state.SetPostDetailsError("boom");
+
+        Assert.False(state.IsPostDetailsLoading);
+        Assert.Null(state.SelectedPostDetails);
+        Assert.Equal("boom", state.PostDetailsErrorMessage);
     }
 
     [Fact]

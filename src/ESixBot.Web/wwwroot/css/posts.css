@@ -13,6 +13,7 @@
     width: 100%;
     flex: 1;
     min-height: 0;
+    min-block-size: 320px;
     border: 2px solid #0f3460;
     border-radius: 8px;
     overflow: hidden;
@@ -22,7 +23,7 @@
     justify-content: center;
 }
 
-.post-info-thumb img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.post-info-thumb img, .post-info-thumb video { width: 100%; height: 100%; object-fit: contain; display: block; }
 .post-list { display: grid; gap: 0.6rem; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
 
 .post-card {
@@ -35,6 +36,7 @@
     transition: border-color 0.22s ease, transform 0.22s ease, box-shadow 0.22s ease;
     animation: card-reveal 0.36s ease both;
     animation-delay: calc(var(--stagger, 0) * 40ms);
+    contain: paint;
 }
 
 .post-card:hover { border-color: #00d4ff; transform: translateY(-2px); box-shadow: 0 12px 26px rgba(0, 0, 0, 0.24); }
@@ -58,7 +60,59 @@
 }
 
 .post-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.post-thumb video { width: 100%; height: 100%; object-fit: cover; display: block; }
 .post-thumb.original img { object-fit: contain; }
+.post-thumb.original video { object-fit: contain; }
+
+.tag-posts-panel .post-list {
+    width: 100%;
+    overflow: hidden;
+}
+
+.post-media-shell {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.post-media-element {
+    width: 100%;
+    height: 100%;
+    transition: opacity 0.18s ease;
+}
+
+.post-media-element.is-hidden {
+    opacity: 0;
+}
+
+.post-media-element.is-visible {
+    opacity: 1;
+}
+
+.post-media-loading {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6rem;
+    color: #d7e7ff;
+    font-size: 0.78rem;
+    background: linear-gradient(145deg, rgba(22, 33, 62, 0.95), rgba(8, 18, 40, 0.95));
+}
+
+.post-media-throbber {
+    width: 2rem;
+    height: 2rem;
+    border-radius: 50%;
+    border: 3px solid rgba(143, 238, 255, 0.2);
+    border-top-color: #8feeff;
+    animation: post-media-spin 0.75s linear infinite;
+}
 
 .post-thumb-fallback {
     padding: 0.85rem;
@@ -70,7 +124,145 @@
 
 .post-thumb-fallback strong { color: #d9ecff; display: block; margin-bottom: 0.35rem; }
 .post-thumb-fallback small { color: #7f96b7; display: block; margin-top: 0.45rem; line-height: 1.45; }
+.post-thumb-fallback a { color: #8feeff; }
 .post-card-meta { margin-top: 0.45rem; font-size: 0.72rem; color: #d6e7ff; display: flex; justify-content: space-between; gap: 0.45rem; }
+
+.post-comments-section {
+    margin-top: 1rem;
+    border-top: 1px solid rgba(39, 86, 141, 0.65);
+    padding-top: 0.9rem;
+}
+
+.post-comments-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    max-height: 24rem;
+    overflow: auto;
+    padding-right: 0.25rem;
+}
+
+.post-comment-item {
+    border: 1px solid rgba(39, 86, 141, 0.75);
+    border-radius: 8px;
+    padding: 0.7rem 0.8rem;
+    background: rgba(10, 22, 46, 0.5);
+}
+
+.post-comment-item header {
+    display: flex;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.45rem;
+    color: #8fd8ff;
+    font-size: 0.75rem;
+}
+
+.post-comment-body {
+    margin: 0;
+    line-height: 1.45;
+    color: #d7e7ff;
+    font-size: 0.82rem;
+}
+
+.post-comment-body a {
+    color: #8feeff;
+    text-decoration: underline;
+    text-underline-offset: 0.14rem;
+}
+
+.post-comment-body strong,
+.post-comment-body em,
+.post-comment-body u,
+.post-comment-body s,
+.post-comment-body code,
+.post-comment-body blockquote,
+.post-comment-body details {
+    color: inherit;
+}
+
+.post-comment-body br + br {
+    content: "";
+}
+
+.post-comment-inline-code,
+.post-comment-code {
+    font-family: Consolas, "Cascadia Code", monospace;
+}
+
+.post-comment-inline-code {
+    display: inline-block;
+    padding: 0.05rem 0.3rem;
+    border-radius: 4px;
+    background: rgba(143, 216, 255, 0.12);
+    border: 1px solid rgba(143, 216, 255, 0.18);
+}
+
+.post-comment-code {
+    margin: 0.45rem 0 0;
+    padding: 0.65rem 0.8rem;
+    border-radius: 6px;
+    overflow: auto;
+    background: rgba(7, 15, 31, 0.88);
+    border: 1px solid rgba(39, 86, 141, 0.75);
+    white-space: pre-wrap;
+}
+
+.post-comment-quote {
+    margin: 0.45rem 0;
+    padding: 0.55rem 0.8rem;
+    border-left: 3px solid #5daee8;
+    background: rgba(19, 41, 75, 0.68);
+    border-radius: 0 6px 6px 0;
+}
+
+.post-comment-spoiler {
+    display: inline;
+    padding: 0 0.2rem;
+    border-radius: 3px;
+    background: rgba(215, 231, 255, 0.95);
+    color: rgba(215, 231, 255, 0.95);
+    transition: color 120ms ease, background-color 120ms ease;
+}
+
+.post-comment-spoiler:hover,
+.post-comment-spoiler:focus-visible {
+    background: rgba(143, 216, 255, 0.14);
+    color: #d7e7ff;
+}
+
+.post-comment-section {
+    margin: 0.55rem 0 0;
+    border: 1px solid rgba(39, 86, 141, 0.75);
+    border-radius: 6px;
+    background: rgba(9, 21, 42, 0.6);
+}
+
+.post-comment-section summary {
+    cursor: pointer;
+    padding: 0.5rem 0.7rem;
+    color: #8fd8ff;
+    font-weight: 600;
+}
+
+.post-comment-section > div {
+    padding: 0 0.7rem 0.7rem;
+}
+
+.post-comments-status {
+    color: #d7e7ff;
+    font-size: 0.8rem;
+}
+
+.post-comments-status.is-error {
+    color: #ffb4b4;
+}
+
+@keyframes post-media-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
 
 .tag-list { display: flex; flex-direction: column; gap: 0.7rem; min-height: 1rem; }
 .tag-group { display: flex; flex-direction: column; gap: 0.28rem; border-left: 3px solid #0f3460; padding-left: 0.65rem; }

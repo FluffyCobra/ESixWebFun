@@ -45,6 +45,7 @@ public sealed class TagPostsModalTests : TestContext
         Assert.Contains("selected", postCard.GetAttribute("class") ?? string.Empty);
         Assert.Contains("Press Enter to reopen the post details dialog", postCard.GetAttribute("aria-label"));
         Assert.Contains("1 post(s) shown in this selection.", cut.Markup);
+        Assert.NotEmpty(cut.FindAll(".post-media-shell"));
         Assert.NotNull(cut.Find(".tag-posts-panel"));
         Assert.NotNull(cut.Find(".tag-posts-sticky-header"));
     }

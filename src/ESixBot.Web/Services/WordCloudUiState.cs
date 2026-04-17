@@ -10,11 +10,15 @@ public sealed class WordCloudUiState
     public WordCloudMode SelectedMode { get; private set; } = WordCloudMode.Popular;
     public ApiSiteVariant SelectedApiSiteVariant { get; private set; } = ApiSiteVariant.Safe;
     public string SelectedDate { get; private set; } = DateOnly.FromDateTime(DateTime.Today.AddDays(-1)).ToString("yyyy-MM-dd");
-    public bool IsLoading { get; private set; }
+    public bool IsGeneratingWordCloud { get; private set; }
+    public bool IsLoading => IsGeneratingWordCloud;
+    public bool IsPostDetailsLoading { get; private set; }
     public string? ErrorMessage { get; private set; }
+    public string? PostDetailsErrorMessage { get; private set; }
     public WordCloudPageResult? Result { get; private set; }
     public string? SelectedTag { get; private set; }
     public int? SelectedPostId { get; private set; }
+    public PostDetailsViewModel? SelectedPostDetails { get; private set; }
 
     public bool IsTagModalOpen => !string.IsNullOrWhiteSpace(SelectedTag);
     public bool IsPostInfoModalOpen => SelectedPostId.HasValue;
@@ -61,7 +65,7 @@ public sealed class WordCloudUiState
 
     public void StartLoading()
     {
-        IsLoading = true;
+        IsGeneratingWordCloud = true;
         ErrorMessage = null;
         Result = null;
         ClearSelection();
@@ -70,7 +74,7 @@ public sealed class WordCloudUiState
 
     public void SetError(string message)
     {
-        IsLoading = false;
+        IsGeneratingWordCloud = false;
         ErrorMessage = message;
         Result = null;
         ClearSelection();
@@ -79,7 +83,7 @@ public sealed class WordCloudUiState
 
     public void SetResult(WordCloudPageResult result)
     {
-        IsLoading = false;
+        IsGeneratingWordCloud = false;
         ErrorMessage = null;
         Result = result;
         ClearSelection();
@@ -106,6 +110,36 @@ public sealed class WordCloudUiState
         }
 
         SelectedPostId = postId;
+        ClearPostDetailsState();
+        NotifyChanged();
+    }
+
+    public void StartPostDetailsLoading()
+    {
+        if (!SelectedPostId.HasValue)
+        {
+            return;
+        }
+
+        IsPostDetailsLoading = true;
+        PostDetailsErrorMessage = null;
+        SelectedPostDetails = null;
+        NotifyChanged();
+    }
+
+    public void SetPostDetails(PostDetailsViewModel details)
+    {
+        IsPostDetailsLoading = false;
+        PostDetailsErrorMessage = null;
+        SelectedPostDetails = details;
+        NotifyChanged();
+    }
+
+    public void SetPostDetailsError(string message)
+    {
+        IsPostDetailsLoading = false;
+        PostDetailsErrorMessage = message;
+        SelectedPostDetails = null;
         NotifyChanged();
     }
 
@@ -118,6 +152,7 @@ public sealed class WordCloudUiState
     public void ClosePostInfoModal()
     {
         SelectedPostId = null;
+        ClearPostDetailsState();
         NotifyChanged();
     }
 
@@ -125,6 +160,14 @@ public sealed class WordCloudUiState
     {
         SelectedTag = null;
         SelectedPostId = null;
+        ClearPostDetailsState();
+    }
+
+    private void ClearPostDetailsState()
+    {
+        IsPostDetailsLoading = false;
+        PostDetailsErrorMessage = null;
+        SelectedPostDetails = null;
     }
 
     private void NotifyChanged()

@@ -1,0 +1,11 @@
+@using ESixBot.Web.Services
+@using ESixSharp.Domain.Enums
+
+<div class="post-comment-body">@CommentMarkup</div>
+
+@code {
+    [Parameter] public string? Body { get; set; }
+    [Parameter] public ApiSiteVariant ApiSiteVariant { get; set; } = ApiSiteVariant.Safe;
+
+    private MarkupString CommentMarkup => CommentDTextRenderer.Render(Body, ApiSiteVariant);
+}

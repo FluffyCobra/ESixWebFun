@@ -1,8 +1,10 @@
 @page "/"
 @implements IDisposable
 @inject IWordCloudGenerationService WordCloudGenerationService
+@inject ESixSharp.Domain.Interfaces.IPostDetailsService PostDetailsService
 @inject WordCloudUiState State
 @inject WordCloudViewModelMapper Mapper
+@inject PostDetailsViewModelMapper PostDetailsMapper
 
 <PageTitle>ESixBot - Word Cloud Generator</PageTitle>
 
@@ -37,6 +39,10 @@
 <PostInfoModal
     IsOpen="@State.IsPostInfoModalOpen"
     Post="@State.SelectedPost"
+    Details="@State.SelectedPostDetails"
+    IsDetailsLoading="@State.IsPostDetailsLoading"
+    DetailsErrorMessage="@State.PostDetailsErrorMessage"
+    ApiSiteVariant="@State.SelectedApiSiteVariant"
     SelectedTag="@State.SelectedTag"
     OnClose="ClosePostInfoModal" />
 
@@ -100,10 +106,26 @@
         return Task.CompletedTask;
     }
 
-    private Task HandlePostSelected(int postId)
+    private async Task HandlePostSelected(int postId)
     {
         State.SelectPost(postId);
-        return Task.CompletedTask;
+        State.StartPostDetailsLoading();
+
+        try
+        {
+            var comments = await PostDetailsService.GetCommentsAsync(postId, 20, State.SelectedApiSiteVariant);
+            if (State.SelectedPostId == postId)
+            {
+                State.SetPostDetails(PostDetailsMapper.ToViewModel(comments));
+            }
+        }
+        catch (Exception ex)
+        {
+            if (State.SelectedPostId == postId)
+            {
+                State.SetPostDetailsError($"Error loading comments: {ex.Message}");
+            }
+        }
     }
 
     private Task CloseTagModal()

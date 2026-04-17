@@ -74,7 +74,9 @@
     height: 100%;
     min-height: 0;
     overflow-y: auto;
+    overflow-x: hidden;
     overscroll-behavior: contain;
+    scrollbar-gutter: stable both-edges;
 }
 
 .modal-panel {
@@ -95,7 +97,8 @@
     flex: none;
     min-height: 0;
     height: auto;
-    overflow: visible;
+    overflow: hidden;
+    contain: paint;
 }
 
 .tag-posts-sticky-header {

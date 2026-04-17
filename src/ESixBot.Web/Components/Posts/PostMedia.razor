@@ -1,0 +1,137 @@
+@using ESixSharp.Domain.Enums
+
+<div class="post-media-shell @(UseOriginal ? "original" : null)">
+    @if (SupportsRenderableMedia)
+    {
+        @if (!_isMediaLoaded && !_hasMediaError)
+        {
+            <div class="post-media-loading" role="status" aria-live="polite">
+                <span class="post-media-throbber" aria-hidden="true"></span>
+                <span>Loading media...</span>
+            </div>
+        }
+
+        @if (ShouldRenderVideo)
+        {
+            <video
+                class="post-media-element @MediaVisibilityClass"
+                src="@PrimaryMediaUrl"
+                poster="@PosterUrl"
+                preload="metadata"
+                muted="@(!UseOriginal)"
+                autoplay="@(!UseOriginal)"
+                loop="@(!UseOriginal)"
+                playsinline
+                controls="@UseOriginal"
+                referrerpolicy="no-referrer"
+                @onloadeddata="HandleMediaLoaded"
+                @onerror="HandleMediaError"></video>
+        }
+        else
+        {
+            <img
+                class="post-media-element @MediaVisibilityClass"
+                src="@PrimaryMediaUrl"
+                alt="@AltText"
+                loading="@(UseOriginal ? "eager" : "lazy")"
+                referrerpolicy="no-referrer"
+                @onload="HandleMediaLoaded"
+                @onerror="HandleMediaError" />
+        }
+    }
+
+    @if (!SupportsRenderableMedia || _hasMediaError)
+    {
+        <div class="post-thumb-fallback">
+            <strong>@FallbackTitle</strong>
+            Post #@Post.Id
+            <small>@FallbackText</small>
+            @if (!string.IsNullOrWhiteSpace(Post.OriginalImageUrl))
+            {
+                <small><a href="@Post.OriginalImageUrl" target="_blank" rel="noreferrer">Open original media</a></small>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private string? _lastMediaUrl;
+    private bool _isMediaLoaded;
+    private bool _hasMediaError;
+
+    [Parameter, EditorRequired] public PostViewModel Post { get; set; } = default!;
+    [Parameter] public bool UseOriginal { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        if (string.Equals(_lastMediaUrl, MediaUrl, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _lastMediaUrl = MediaUrl;
+        _isMediaLoaded = false;
+        _hasMediaError = false;
+    }
+
+    private string MediaUrl => UseOriginal && !string.IsNullOrWhiteSpace(Post.OriginalImageUrl)
+        ? Post.OriginalImageUrl
+        : Post.ImageUrl;
+
+    private string PrimaryMediaUrl => UseOriginal
+        ? OriginalMediaUrl
+        : ThumbnailUrl;
+
+    private string ThumbnailUrl => Post.ImageUrl;
+
+    private string OriginalMediaUrl => !string.IsNullOrWhiteSpace(Post.OriginalImageUrl)
+        ? Post.OriginalImageUrl
+        : Post.ImageUrl;
+
+    private string PosterUrl => ThumbnailUrl;
+
+    private MediaKind ResolvedMediaKind => Post.MediaKind;
+
+    private bool ShouldRenderVideo => UseOriginal
+        && ResolvedMediaKind == MediaKind.Video
+        && !string.IsNullOrWhiteSpace(PrimaryMediaUrl);
+
+    private bool SupportsRenderableMedia => !string.IsNullOrWhiteSpace(PrimaryMediaUrl)
+        && (ShouldRenderVideo || ResolvedMediaKind is MediaKind.Image or MediaKind.AnimatedImage or MediaKind.Video);
+
+    private string MediaVisibilityClass => _isMediaLoaded ? "is-visible" : "is-hidden";
+
+    private string AltText => UseOriginal
+        ? $"Post {Post.Id} original"
+        : $"Post {Post.Id}";
+
+    private string FallbackTitle => _hasMediaError
+        ? "Media unavailable"
+        : ResolvedMediaKind == MediaKind.Unknown
+            ? "Unsupported media"
+            : UseOriginal
+                ? "Original media unavailable"
+                : "Preview unavailable";
+
+    private string FallbackText => _hasMediaError
+        ? "The browser could not load this media resource."
+        : ResolvedMediaKind == MediaKind.Unknown
+            ? $"The file type '{Post.FileExtension}' is not currently supported by the viewer."
+            : !UseOriginal && ResolvedMediaKind == MediaKind.Video
+                ? "No thumbnail preview is available for this video in the current API response."
+            : UseOriginal
+                ? "This original file may require authentication or may be inaccessible from the current environment."
+                : "This usually means the preview is unavailable or the app is not authenticated with e621.";
+
+    private void HandleMediaLoaded()
+    {
+        _isMediaLoaded = true;
+        _hasMediaError = false;
+    }
+
+    private void HandleMediaError()
+    {
+        _isMediaLoaded = false;
+        _hasMediaError = true;
+    }
+}

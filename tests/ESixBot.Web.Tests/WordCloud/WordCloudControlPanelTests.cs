@@ -54,4 +54,16 @@ public sealed class WordCloudControlPanelTests : TestContext
         Assert.DoesNotContain("active", buttons[0].ClassName);
         Assert.Contains("active", buttons[1].ClassName);
     }
+
+    [Fact]
+    public void Render_WhenLoading_ShowsGeneratingStatus()
+    {
+        var cut = RenderComponent<WordCloudControlPanel>(parameters => parameters
+            .Add(component => component.SelectedMode, WordCloudMode.Popular)
+            .Add(component => component.SelectedApiSiteVariant, ApiSiteVariant.Safe)
+            .Add(component => component.SelectedDate, "2026-04-15")
+            .Add(component => component.IsLoading, true));
+
+        Assert.Contains("Generating word cloud...", cut.Markup);
+    }
 }

@@ -12,6 +12,7 @@ builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 builder.Services.AddScoped<WordCloudUiState>();
 builder.Services.AddSingleton<WordCloudViewModelMapper>();
+builder.Services.AddSingleton<PostDetailsViewModelMapper>();
 
 builder.Services.AddESixBot(
     configureE621: options => builder.Configuration.GetSection(E621Options.SectionName).Bind(options),

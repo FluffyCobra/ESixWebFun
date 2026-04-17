@@ -88,6 +88,8 @@ public class WordCloudGenerationService : IWordCloudGenerationService
             Id = p.Id,
             ImageUrl = p.ImageUrl,
             OriginalImageUrl = p.OriginalImageUrl,
+            FileExtension = p.FileExtension,
+            MediaKind = p.MediaKind,
             Rating = p.Rating,
             Tags = p.Tags.GetAllTags().ToList(),
             TagGroups = BuildTagGroups(p.Tags)
