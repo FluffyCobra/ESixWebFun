@@ -97,8 +97,8 @@
     flex: none;
     min-height: 0;
     height: auto;
-    overflow: hidden;
-    contain: paint;
+    max-height: none;
+    overflow: visible;
 }
 
 .tag-posts-sticky-header {
