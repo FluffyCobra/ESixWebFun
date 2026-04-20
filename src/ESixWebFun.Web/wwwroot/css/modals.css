@@ -71,7 +71,7 @@
 
 .modal-body.tag-posts-layout {
     display: block;
-    height: 100%;
+    max-height: none;
     min-height: 0;
     overflow-y: auto;
     overflow-x: hidden;
