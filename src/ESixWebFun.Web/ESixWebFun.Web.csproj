@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <ItemGroup>
+    <ProjectReference Include="..\ESixWebFun.Infrastructure\ESixWebFun.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>dotnet-ESixWebFun.Web-8d8c0805-2b56-4c64-a0da-6bff550271d4</UserSecretsId>
+  </PropertyGroup>
+
+</Project>
