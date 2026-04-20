@@ -1,29 +1,18 @@
-# ESixBot
+# ESixWebFun
 
-Bot + Website that orchestrates E621 tag collection, word cloud generation, and Twitter posting.
+Website and E621 experimentation surface extracted from the former combined repository. The dedicated Twitter worker now lives in the sibling repository at `../ESixBot`.
 
-## Structure
+## Current Scope
 
-- **ESixBot.Domain** — `BotJob`, `WordCloudResult`, orchestrator interfaces
-- **ESixBot.Application** — `BotOrchestrator`, `WordCloudGenerationService`, `TwitterPostingService`
-- **ESixBot.Infrastructure** — DI wiring for all dependencies
-- **ESixBot.Bot** — Worker Service with daily scheduling and CLI support
-- **ESixBot.Web** — ASP.NET Core website with word cloud generation UI and API
+- **ESixWebFun.Domain** — shared entities used by the website experience and word cloud generation
+- **ESixWebFun.Application** — word cloud generation and supporting application services used by the website
+- **ESixWebFun.Infrastructure** — E621, word cloud, and local persistence wiring for the website stack
+- **ESixWebFun.Web** — ASP.NET Core website for experiments and direct E621 interactions
 
-## Bot Usage
-
-```bash
-# Scheduled mode (runs daily at 06:00 UTC)
-dotnet run --project src/ESixBot.Bot
-
-# Manual mode for a specific date
-dotnet run --project src/ESixBot.Bot -- --date 2026-04-08
-```
-
-## Website
+## Website Usage
 
 ```bash
-dotnet run --project src/ESixBot.Web
+dotnet run --project src/ESixWebFun.Web
 # Open http://localhost:5000
 ```
 
@@ -38,24 +27,25 @@ Keep sensitive values out of `appsettings.json` and use .NET user secrets for lo
 
 ### Local Secret Checklist
 
-- `E621:Username` — required for `ESixBot.Web` and `ESixBot.Bot` before any e621 API call.
-- `E621:ApiKey` — required for `ESixBot.Web` and `ESixBot.Bot` before any e621 API call.
-- `Twitter:BearerToken` — required for `ESixBot.Bot` before any Twitter/X API call.
+- `E621:Username` — required for the website before any e621 API call.
+- `E621:ApiKey` — required for the website before any e621 API call.
 - `E621:UserAgent` — required configuration for e621 requests, but not a secret; keep it in `appsettings.json` or environment-specific config.
 
 ```bash
-dotnet user-secrets set "E621:Username" "your_e621_username" --project src/ESixBot.Web
-dotnet user-secrets set "E621:ApiKey" "your_e621_api_key" --project src/ESixBot.Web
-dotnet user-secrets set "Twitter:BearerToken" "your_twitter_bearer_token" --project src/ESixBot.Bot
+dotnet user-secrets set "E621:Username" "your_e621_username" --project src/ESixWebFun.Web
+dotnet user-secrets set "E621:ApiKey" "your_e621_api_key" --project src/ESixWebFun.Web
 ```
 
-`ESixBot.Web` and `ESixBot.Bot` share the same `UserSecretsId`, so local secrets live in one store. E621 credentials are available to both hosts, and the bot reads `Twitter:BearerToken` from that same shared user secrets store during development.
+The website no longer shares its user secrets store with the worker repository.
 
-If `E621:Username`, `E621:ApiKey`, or `Twitter:BearerToken` are missing, the relevant client now fails fast with a configuration error before issuing any outbound request.
+## Solution Layout
+
+- `ESixWebFun.slnx` is the website-focused solution for this repository.
+- It includes the application, infrastructure, and web test projects that belong to the website stack.
 
 ## Build & Test
 
 ```bash
-dotnet build
-dotnet test
+dotnet build ESixWebFun.slnx
+dotnet test tests/ESixWebFun.Web.Tests/ESixWebFun.Web.Tests.csproj
 ```

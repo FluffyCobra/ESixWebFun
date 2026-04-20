@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ESixWebFun.Application/ESixWebFun.Application.csproj" />
+    <Project Path="src/ESixWebFun.Domain/ESixWebFun.Domain.csproj" />
+    <Project Path="src/ESixWebFun.Infrastructure/ESixWebFun.Infrastructure.csproj" />
+    <Project Path="src/ESixWebFun.Web/ESixWebFun.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ESixWebFun.Application.Tests/ESixWebFun.Application.Tests.csproj" />
+    <Project Path="tests/ESixWebFun.Infrastructure.Tests/ESixWebFun.Infrastructure.Tests.csproj" />
+    <Project Path="tests/ESixWebFun.Web.Tests/ESixWebFun.Web.Tests.csproj" />
+  </Folder>
+</Solution>
