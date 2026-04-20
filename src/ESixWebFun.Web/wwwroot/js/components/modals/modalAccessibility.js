@@ -1,44 +1,5 @@
 let modalLockCount = 0;
 
-function isScrollable(element) {
-    if (!(element instanceof HTMLElement)) {
-        return false;
-    }
-
-    const { overflowY } = getComputedStyle(element);
-    return /(auto|scroll|overlay)/.test(overflowY) && element.scrollHeight > element.clientHeight + 1;
-}
-
-function findScrollableAncestor(startElement, boundaryElement) {
-    let current = startElement instanceof HTMLElement ? startElement : boundaryElement;
-
-    while (current instanceof HTMLElement) {
-        if (isScrollable(current)) {
-            return current;
-        }
-
-        if (current === boundaryElement) {
-            break;
-        }
-
-        current = current.parentElement;
-    }
-
-    return isScrollable(boundaryElement) ? boundaryElement : null;
-}
-
-function canConsumeScroll(element, deltaY) {
-    if (!(element instanceof HTMLElement) || deltaY === 0) {
-        return false;
-    }
-
-    if (deltaY < 0) {
-        return element.scrollTop > 0;
-    }
-
-    return element.scrollTop + element.clientHeight < element.scrollHeight;
-}
-
 function getFocusableElements(root) {
     if (!root) {
         return [];
@@ -133,24 +94,12 @@ export function activate(overlay, dialog, closeButton, initialFocusSelector, dot
         }
     };
 
-    const wheelHandler = (event) => {
-        const scrollContainer = findScrollableAncestor(event.target, dialog);
-        if (!scrollContainer || !canConsumeScroll(scrollContainer, event.deltaY)) {
-            return;
-        }
-
-        scrollContainer.scrollTop += event.deltaY;
-        event.preventDefault();
-    };
-
     overlay.__esixModalKeydownHandler = handler;
-    overlay.__esixModalWheelHandler = wheelHandler;
     overlay.__esixModalPreviousActive = previousActiveElement instanceof HTMLElement ? previousActiveElement : null;
     overlay.__esixModalDotNetRef = dotNetRef;
     overlay.__esixModalScrollLocked = true;
 
     document.addEventListener('keydown', handler);
-    dialog.addEventListener('wheel', wheelHandler, { passive: false });
     lockBodyScroll();
 
     const focusTarget = resolveInitialFocus(dialog, closeButton, initialFocusSelector);
@@ -167,11 +116,6 @@ export function deactivate(overlay) {
     if (overlay.__esixModalKeydownHandler) {
         document.removeEventListener('keydown', overlay.__esixModalKeydownHandler);
         delete overlay.__esixModalKeydownHandler;
-    }
-
-    if (overlay.__esixModalWheelHandler && overlay.firstElementChild instanceof HTMLElement) {
-        overlay.firstElementChild.removeEventListener('wheel', overlay.__esixModalWheelHandler);
-        delete overlay.__esixModalWheelHandler;
     }
 
     if (overlay.__esixModalDotNetRef) {

@@ -70,13 +70,10 @@
 }
 
 .modal-body.tag-posts-layout {
-    display: block;
-    max-height: none;
+    display: flex;
+    flex-direction: column;
     min-height: 0;
-    overflow-y: auto;
-    overflow-x: hidden;
-    overscroll-behavior: contain;
-    scrollbar-gutter: stable both-edges;
+    overflow: hidden;
 }
 
 .modal-panel {
@@ -92,13 +89,13 @@
 .modal-panel h4 { color: #dffbff; font-size: 0.86rem; margin-bottom: 0.55rem; word-break: break-all; }
 
 .tag-posts-panel {
-    display: flex;
-    flex-direction: column;
-    flex: none;
+    display: block;
+    flex: 1;
     min-height: 0;
-    height: auto;
-    max-height: none;
-    overflow: visible;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable both-edges;
 }
 
 .tag-posts-sticky-header {
