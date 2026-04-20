@@ -92,6 +92,7 @@
     display: block;
     flex: 1;
     min-height: 0;
+    max-height: none; /* Override modal-panel's max-height: 100% — Firefox cannot resolve percentage max-height when the parent's height comes from flex-grow (no explicit height), causing the panel to expand to full content height and never scroll */
     overflow-y: auto;
     overflow-x: hidden;
     overscroll-behavior: contain;
