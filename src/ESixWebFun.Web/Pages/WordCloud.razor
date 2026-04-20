@@ -1,0 +1,152 @@
+@page "/wordcloud"
+@implements IDisposable
+@inject IWordCloudGenerationService WordCloudGenerationService
+@inject ESixSharp.Domain.Interfaces.IPostDetailsService PostDetailsService
+@inject WordCloudUiState State
+@inject WordCloudViewModelMapper Mapper
+@inject PostDetailsViewModelMapper PostDetailsMapper
+
+<PageTitle>ESixWebFun - Word Cloud</PageTitle>
+
+<WordCloudControlPanel
+    SelectedMode="@State.SelectedMode"
+    SelectedApiSiteVariant="@State.SelectedApiSiteVariant"
+    SelectedDate="@State.SelectedDate"
+    IsLoading="@State.IsLoading"
+    ErrorMessage="@State.ErrorMessage"
+    StatsText="@State.StatsText"
+    OnGenerate="GenerateAsync"
+    OnApiSiteVariantChanged="HandleApiSiteVariantChanged"
+    OnModeChanged="HandleModeChanged"
+    OnDateChanged="HandleDateChanged" />
+
+@if (State.Result is not null)
+{
+    <WordCloudSvgViewer
+        SvgContent="@State.Result.SvgContent"
+        SelectedTag="@State.SelectedTag"
+        OnTagSelected="HandleTagSelected" />
+}
+
+<TagPostsModal
+    IsOpen="@State.IsTagModalOpen"
+    SelectedTag="@State.SelectedTag"
+    Posts="@State.SelectedTagPosts"
+    SelectedPostId="@State.SelectedPostId"
+    OnPostSelected="HandlePostSelected"
+    OnClose="CloseTagModal" />
+
+<PostInfoModal
+    IsOpen="@State.IsPostInfoModalOpen"
+    Post="@State.SelectedPost"
+    Details="@State.SelectedPostDetails"
+    IsDetailsLoading="@State.IsPostDetailsLoading"
+    DetailsErrorMessage="@State.PostDetailsErrorMessage"
+    ApiSiteVariant="@State.SelectedApiSiteVariant"
+    SelectedTag="@State.SelectedTag"
+    OnClose="ClosePostInfoModal" />
+
+@code {
+    protected override void OnInitialized()
+    {
+        State.Changed += HandleStateChanged;
+    }
+
+    private async Task GenerateAsync()
+    {
+        State.StartLoading();
+
+        try
+        {
+            WordCloudResult result;
+            if (State.SelectedMode == WordCloudMode.Date)
+            {
+                if (!DateOnly.TryParse(State.SelectedDate, out var targetDate))
+                {
+                    State.SetError("Invalid date format. Use YYYY-MM-DD.");
+                    return;
+                }
+
+                result = await WordCloudGenerationService.GenerateForDateAsync(targetDate, State.SelectedApiSiteVariant);
+            }
+            else
+            {
+                result = await WordCloudGenerationService.GeneratePopularAsync(State.SelectedApiSiteVariant);
+            }
+
+            State.SetResult(Mapper.ToPageResult(result, State.SelectedMode));
+        }
+        catch (Exception ex)
+        {
+            State.SetError($"Error: {ex.Message}");
+        }
+    }
+
+    private Task HandleModeChanged(WordCloudMode mode)
+    {
+        State.SetMode(mode);
+        return Task.CompletedTask;
+    }
+
+    private Task HandleApiSiteVariantChanged(ApiSiteVariant apiSiteVariant)
+    {
+        State.SetApiSiteVariant(apiSiteVariant);
+        return Task.CompletedTask;
+    }
+
+    private Task HandleDateChanged(string value)
+    {
+        State.SetDate(value);
+        return Task.CompletedTask;
+    }
+
+    private Task HandleTagSelected(string tag)
+    {
+        State.SelectTag(tag);
+        return Task.CompletedTask;
+    }
+
+    private async Task HandlePostSelected(int postId)
+    {
+        State.SelectPost(postId);
+        State.StartPostDetailsLoading();
+
+        try
+        {
+            var comments = await PostDetailsService.GetCommentsAsync(postId, 20, State.SelectedApiSiteVariant);
+            if (State.SelectedPostId == postId)
+            {
+                State.SetPostDetails(PostDetailsMapper.ToViewModel(comments));
+            }
+        }
+        catch (Exception ex)
+        {
+            if (State.SelectedPostId == postId)
+            {
+                State.SetPostDetailsError($"Error loading comments: {ex.Message}");
+            }
+        }
+    }
+
+    private Task CloseTagModal()
+    {
+        State.CloseTagModal();
+        return Task.CompletedTask;
+    }
+
+    private Task ClosePostInfoModal()
+    {
+        State.ClosePostInfoModal();
+        return Task.CompletedTask;
+    }
+
+    private void HandleStateChanged()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        State.Changed -= HandleStateChanged;
+    }
+}
