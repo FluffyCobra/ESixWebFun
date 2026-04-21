@@ -1,7 +1,7 @@
 <ModalShell
     IsOpen="@IsOpen"
     Title="@(Post is null ? string.Empty : $"Post #{Post.Id}")"
-    Description="Inspect the selected post preview, metadata summary, and tag groups before returning to the post list."
+    Description="@(Description ?? "Inspect the selected post preview, metadata summary, tag groups, and comments before returning to the previous screen.")"
     ContentClass="post-info-modal-content"
     BodyClass="post-info-layout"
     InitialFocusSelector=".modal-close"
@@ -13,7 +13,10 @@
             <div class="post-info-meta">
                 <span>@Post.Tags.Count tags</span>
                 <span>Rating: @Post.Rating</span>
-                <span>From tag: @SelectedTag</span>
+                @if (!string.IsNullOrWhiteSpace(SelectedTag))
+                {
+                    <span>Related tag: @SelectedTag</span>
+                }
                 <span>Media: @Post.MediaKind (@Post.FileExtension)</span>
             </div>
             <div class="post-info-thumb">
@@ -67,6 +70,7 @@
     [Parameter] public bool IsDetailsLoading { get; set; }
     [Parameter] public string? DetailsErrorMessage { get; set; }
     [Parameter] public string? SelectedTag { get; set; }
+    [Parameter] public string? Description { get; set; }
     [Parameter] public ApiSiteVariant ApiSiteVariant { get; set; } = ApiSiteVariant.Safe;
     [Parameter] public EventCallback OnClose { get; set; }
 }

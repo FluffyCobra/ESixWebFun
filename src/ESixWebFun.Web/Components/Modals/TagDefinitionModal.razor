@@ -1,0 +1,280 @@
+<ModalShell IsOpen="@IsOpen"
+            Title="@($"Tag Definition: {TagName ?? "..."}")"
+            ContentClass="tag-definition-modal-content"
+            OnClose="OnClose">
+    <div class="tag-definition-body">
+        @if (IsLoading)
+        {
+            <div class="tag-definition-loading">
+                <span class="loading-spinner"></span>
+                <span>Loading definition...</span>
+            </div>
+        }
+        else if (ErrorMessage is not null)
+        {
+            <div class="tag-definition-error">@ErrorMessage</div>
+        }
+        else if (WikiBody is null)
+        {
+            <div class="tag-definition-empty">No wiki page found for this tag.</div>
+        }
+        else
+        {
+            <div class="tag-definition-content">
+                @if (_isLoadingThumbs)
+                {
+                    <div class="tag-definition-thumbs-loading">
+                        <span class="loading-spinner"></span>
+                        <span>Loading example thumbnails...</span>
+                    </div>
+                }
+
+                @if (_thumbPosts.Count > 0)
+                {
+                    <div class="tag-definition-thumbs" aria-label="Example posts for this tag">
+                        @foreach (var post in _thumbPosts)
+                        {
+                            <button type="button"
+                                    class="tag-definition-thumb"
+                                    title="@($"Open post #{post.Id}")"
+                                    aria-label="@($"Open post #{post.Id}")"
+                                    @onclick="(() => OpenPostInfoAsync(post))">
+                                @if (!string.IsNullOrWhiteSpace(post.ImageUrl))
+                                {
+                                    <img src="@post.ImageUrl" alt="@($"Example post {post.Id}")" loading="lazy" />
+                                }
+                                else
+                                {
+                                    <span class="tag-definition-thumb-fallback">post #@post.Id</span>
+                                }
+                                <span class="tag-definition-thumb-hint">View details</span>
+                            </button>
+                        }
+                    </div>
+                }
+
+                @CommentDTextRenderer.Render(_renderedWikiBody, ApiSiteVariant)
+            </div>
+        }
+    </div>
+</ModalShell>
+
+<PostInfoModal IsOpen="@_isPostInfoModalOpen"
+               Post="@_selectedPost"
+               Details="@_selectedPostDetails"
+               IsDetailsLoading="@_isPostDetailsLoading"
+               DetailsErrorMessage="@_postDetailsError"
+               ApiSiteVariant="@ApiSiteVariant"
+               SelectedTag="@TagName"
+               OnClose="@ClosePostInfoModal" />
+
+@code {
+    [Inject] private IPostSearchService PostSearchService { get; set; } = default!;
+    [Inject] private IPostDetailsService PostDetailsService { get; set; } = default!;
+    [Inject] private PostDetailsViewModelMapper PostDetailsViewModelMapper { get; set; } = default!;
+
+    [Parameter] public bool IsOpen { get; set; }
+    [Parameter] public string? TagName { get; set; }
+    [Parameter] public string? WikiBody { get; set; }
+    [Parameter] public bool IsLoading { get; set; }
+    [Parameter] public string? ErrorMessage { get; set; }
+    [Parameter] public ApiSiteVariant ApiSiteVariant { get; set; } = ApiSiteVariant.Safe;
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private IReadOnlyList<Post> _thumbPosts = [];
+    private string _renderedWikiBody = string.Empty;
+    private string? _thumbCacheKey;
+    private bool _isLoadingThumbs;
+    private CancellationTokenSource? _thumbLoadCts;
+    private bool _isPostInfoModalOpen;
+    private PostViewModel? _selectedPost;
+    private PostDetailsViewModel? _selectedPostDetails;
+    private bool _isPostDetailsLoading;
+    private string? _postDetailsError;
+    private CancellationTokenSource? _postInfoCts;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _renderedWikiBody = CommentDTextRenderer.RemoveThumbReferences(WikiBody);
+
+        if (!IsOpen || IsLoading || string.IsNullOrWhiteSpace(WikiBody))
+        {
+            CancelThumbLoad();
+            CancelPostInfoLoad();
+            _thumbPosts = [];
+            _thumbCacheKey = null;
+            _isLoadingThumbs = false;
+            _isPostInfoModalOpen = false;
+            _selectedPost = null;
+            _selectedPostDetails = null;
+            _postDetailsError = null;
+            _isPostDetailsLoading = false;
+            return;
+        }
+
+        var thumbIds = CommentDTextRenderer.ExtractThumbPostIds(WikiBody);
+        var cacheKey = $"{ApiSiteVariant}:{string.Join(',', thumbIds)}";
+
+        if (thumbIds.Count == 0)
+        {
+            CancelThumbLoad();
+            _thumbPosts = [];
+            _thumbCacheKey = cacheKey;
+            _isLoadingThumbs = false;
+            return;
+        }
+
+        if (cacheKey == _thumbCacheKey)
+        {
+            return;
+        }
+
+        CancelThumbLoad();
+        _thumbLoadCts = new CancellationTokenSource();
+        _thumbCacheKey = cacheKey;
+        _thumbPosts = [];
+        _isLoadingThumbs = true;
+
+        try
+        {
+            _thumbPosts = await LoadThumbPostsAsync(thumbIds, _thumbLoadCts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        finally
+        {
+            if (_thumbLoadCts is not null && !_thumbLoadCts.IsCancellationRequested)
+            {
+                _isLoadingThumbs = false;
+            }
+        }
+    }
+
+    private async Task<IReadOnlyList<Post>> LoadThumbPostsAsync(IReadOnlyList<int> thumbIds, CancellationToken cancellationToken)
+    {
+        var posts = new List<Post>(thumbIds.Count);
+        var fetchedPosts = new Dictionary<int, Post?>();
+
+        foreach (var thumbId in thumbIds)
+        {
+            if (!fetchedPosts.TryGetValue(thumbId, out var post))
+            {
+                var results = await PostSearchService.SearchPostsAsync($"id:{thumbId}", 1, 1, ApiSiteVariant, cancellationToken);
+                post = results.FirstOrDefault();
+                fetchedPosts[thumbId] = post;
+            }
+
+            if (post is not null)
+            {
+                posts.Add(post);
+            }
+        }
+
+        return posts;
+    }
+
+    private async Task OpenPostInfoAsync(Post post)
+    {
+        CancelPostInfoLoad();
+
+        _selectedPost = ToPostViewModel(post);
+        _selectedPostDetails = null;
+        _postDetailsError = null;
+        _isPostDetailsLoading = true;
+        _isPostInfoModalOpen = true;
+        StateHasChanged();
+
+        _postInfoCts = _thumbLoadCts is null
+            ? new CancellationTokenSource()
+            : CancellationTokenSource.CreateLinkedTokenSource(_thumbLoadCts.Token);
+
+        try
+        {
+            var comments = await PostDetailsService.GetCommentsAsync(post.Id, 20, ApiSiteVariant, _postInfoCts.Token);
+            _selectedPostDetails = PostDetailsViewModelMapper.ToViewModel(comments);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (Exception ex)
+        {
+            _postDetailsError = $"Error loading comments: {ex.Message}";
+        }
+        finally
+        {
+            if (_postInfoCts is not null && !_postInfoCts.IsCancellationRequested)
+            {
+                _isPostDetailsLoading = false;
+            }
+        }
+
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private Task ClosePostInfoModal()
+    {
+        CancelPostInfoLoad();
+        _isPostInfoModalOpen = false;
+        _selectedPost = null;
+        _selectedPostDetails = null;
+        _postDetailsError = null;
+        _isPostDetailsLoading = false;
+        return Task.CompletedTask;
+    }
+
+    private void CancelThumbLoad()
+    {
+        _thumbLoadCts?.Cancel();
+        _thumbLoadCts?.Dispose();
+        _thumbLoadCts = null;
+    }
+
+    private void CancelPostInfoLoad()
+    {
+        _postInfoCts?.Cancel();
+        _postInfoCts?.Dispose();
+        _postInfoCts = null;
+    }
+
+    private static PostViewModel ToPostViewModel(Post post)
+    {
+        var groups = new List<PostTagGroupViewModel>();
+        AddTagGroup(groups, "general", "General", post.Tags.General);
+        AddTagGroup(groups, "artist", "Artist", post.Tags.Artist);
+        AddTagGroup(groups, "character", "Character", post.Tags.Character);
+        AddTagGroup(groups, "copyright", "Copyright", post.Tags.Copyright);
+        AddTagGroup(groups, "species", "Species", post.Tags.Species);
+        AddTagGroup(groups, "meta", "Meta", post.Tags.Meta);
+        AddTagGroup(groups, "lore", "Lore", post.Tags.Lore);
+        AddTagGroup(groups, "invalid", "Invalid", post.Tags.Invalid);
+
+        return new PostViewModel
+        {
+            Id = post.Id,
+            ImageUrl = post.ImageUrl,
+            OriginalImageUrl = post.OriginalImageUrl,
+            FileExtension = post.FileExtension,
+            MediaKind = post.MediaKind,
+            Rating = post.Rating,
+            Tags = post.Tags.GetAllTags().ToArray(),
+            TagGroups = groups
+        };
+    }
+
+    private static void AddTagGroup(List<PostTagGroupViewModel> groups, string key, string label, IReadOnlyCollection<string> tags)
+    {
+        if (tags.Count == 0)
+        {
+            return;
+        }
+
+        groups.Add(new PostTagGroupViewModel
+        {
+            CategoryKey = key,
+            CategoryLabel = label,
+            Tags = tags.ToArray()
+        });
+    }
+}

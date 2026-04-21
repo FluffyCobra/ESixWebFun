@@ -1,0 +1,308 @@
+@page "/tagnerdle"
+@implements IAsyncDisposable
+@inject ITagNerdleService TagNerdleService
+@inject ESixSharp.Domain.Interfaces.IWikiPageService WikiPageService
+
+<PageTitle>ESixWebFun - TagNerdle</PageTitle>
+
+<div class="tag-nerdle-page">
+    <div class="tag-nerdle-header">
+        <h2 class="tag-nerdle-title">ESixTagNerdle</h2>
+        <div class="tag-nerdle-header-controls">
+            <div class="mode-switch">
+                <button class="mode-btn @(_variant == ApiSiteVariant.Safe ? "active" : "")"
+                        @onclick="@(() => SetVariant(ApiSiteVariant.Safe))">SAFE</button>
+                <button class="mode-btn @(_variant == ApiSiteVariant.UnsafeNsfw ? "active" : "")"
+                        @onclick="@(() => SetVariant(ApiSiteVariant.UnsafeNsfw))">NSFW</button>
+            </div>
+            @if (_phase != GamePhase.Idle)
+            {
+                <div class="tag-nerdle-status-tools">
+                    <span class="tag-nerdle-score">Score: @_score</span>
+                    <div class="tag-nerdle-info-wrapper">
+                        <button type="button"
+                                class="tag-nerdle-info-btn"
+                                aria-expanded="@_isInfoOpen"
+                                aria-label="Show game instructions"
+                                title="How to play"
+                                @onclick="ToggleInfoPanel">i</button>
+                        @if (_isInfoOpen)
+                        {
+                            <div class="tag-nerdle-info-popover" role="note">
+                                <p>Choose the tag with more posts on e621.</p>
+                                <p>Click any image or card to lock your answer. Use the `?` button to open the tag definition and inspect example thumbnails there.</p>
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+
+    @if (_phase == GamePhase.Idle)
+    {
+        <div class="tag-nerdle-idle">
+            <p>Start a round to compare two tags and keep the winner moving forward.</p>
+            <button class="tag-nerdle-start-btn" @onclick="StartGameAsync">Start Game</button>
+        </div>
+    }
+    else if (_phase == GamePhase.Loading)
+    {
+        <div class="tag-nerdle-loading">
+            <span class="loading-spinner"></span>
+            <span>Loading round...</span>
+        </div>
+    }
+    else if (_phase is GamePhase.Playing or GamePhase.Revealing && _round is not null)
+    {
+        <div class="tag-nerdle-round-shell">
+            @if (!string.IsNullOrWhiteSpace(_roundNotice))
+            {
+                <div class="tag-nerdle-round-notice" role="status" aria-live="polite">@_roundNotice</div>
+            }
+
+            <div class="tag-nerdle-arena">
+                <TagNerdleCard Tag="@_round.Tag1"
+                               SamplePost="@_round.SamplePost1"
+                               IsRevealed="@(_phase == GamePhase.Revealing)"
+                               IsWinner="@(_phase == GamePhase.Revealing && _isTag1Winner)"
+                               IsLoser="@(_phase == GamePhase.Revealing && !_isTag1Winner)"
+                               OnSelectTag="@(() => SelectTagAsync(1))"
+                               OnDefineTag="@(() => OpenDefinitionAsync(_round.Tag1))" />
+
+                <TagNerdleCard Tag="@_round.Tag2"
+                               SamplePost="@_round.SamplePost2"
+                               IsRevealed="@(_phase == GamePhase.Revealing)"
+                               IsWinner="@(_phase == GamePhase.Revealing && !_isTag1Winner)"
+                               IsLoser="@(_phase == GamePhase.Revealing && _isTag1Winner)"
+                               OnSelectTag="@(() => SelectTagAsync(2))"
+                               OnDefineTag="@(() => OpenDefinitionAsync(_round.Tag2))" />
+            </div>
+
+            @if (_phase == GamePhase.Revealing)
+            {
+                <div class="tag-nerdle-result @(_playerPickedCorrectly ? "result--correct" : "result--wrong")">
+                    @if (_playerPickedCorrectly)
+                    {
+                        <span>Correct! Loading next round...</span>
+                    }
+                    else
+                    {
+                        <span>Wrong! Game over.</span>
+                        <button class="tag-nerdle-start-btn" @onclick="StartGameAsync">Play Again</button>
+                    }
+                </div>
+            }
+        </div>
+    }
+    else if (_phase == GamePhase.GameOver)
+    {
+        <div class="tag-nerdle-gameover">
+            <p>Game Over!</p>
+            <p class="tag-nerdle-final-score">Final Score: @_score</p>
+            <button class="tag-nerdle-start-btn" @onclick="StartGameAsync">Play Again</button>
+        </div>
+    }
+</div>
+
+<TagDefinitionModal IsOpen="@_isDefinitionModalOpen"
+                    TagName="@_definitionTag?.Name"
+                    WikiBody="@_wikiBody"
+                    IsLoading="@_isWikiLoading"
+                    ErrorMessage="@_wikiError"
+                    ApiSiteVariant="@_variant"
+                    OnClose="@CloseDefinitionModal" />
+
+@code {
+    private enum GamePhase { Idle, Loading, Playing, Revealing, GameOver }
+
+    private GamePhase _phase = GamePhase.Idle;
+    private TagNerdleRound? _round;
+    private int _score;
+    private ApiSiteVariant _variant = ApiSiteVariant.Safe;
+    private bool _isTag1Winner;
+    private bool _playerPickedCorrectly;
+    private Tag? _continuingTag;
+    private string? _continuingTagName;
+    private int _continuingTagStreak;
+    private CancellationTokenSource _cts = new();
+    private bool _disposed;
+    private bool _isInfoOpen;
+    private string? _roundNotice;
+
+    private const int HighPostThreshold = 500_000;
+    private const int HighPostStreakLimit = 3;
+
+    private bool _isDefinitionModalOpen;
+    private Tag? _definitionTag;
+    private string? _wikiBody;
+    private bool _isWikiLoading;
+    private string? _wikiError;
+
+    private async Task StartGameAsync()
+    {
+        _cts.Cancel();
+        _cts = new CancellationTokenSource();
+        _continuingTag = null;
+        _continuingTagName = null;
+        _continuingTagStreak = 0;
+        _score = 0;
+        _roundNotice = null;
+        await LoadRoundAsync(_cts.Token);
+    }
+
+    private async Task LoadRoundAsync(CancellationToken ct)
+    {
+        _phase = GamePhase.Loading;
+        _round = null;
+        StateHasChanged();
+
+        try
+        {
+            var round = await TagNerdleService.GetNewRoundAsync(_continuingTag, _variant, ct);
+            if (!_disposed)
+            {
+                await InvokeAsync(() =>
+                {
+                    _round = round;
+                    _phase = GamePhase.Playing;
+                    StateHasChanged();
+                });
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Cancelled — user restarted or navigated away
+        }
+        catch
+        {
+            if (!_disposed)
+            {
+                await InvokeAsync(() =>
+                {
+                    _phase = GamePhase.Idle;
+                    StateHasChanged();
+                });
+            }
+        }
+    }
+
+    private async Task SelectTagAsync(int index)
+    {
+        if (_phase != GamePhase.Playing || _round is null)
+            return;
+
+        _isTag1Winner = _round.Tag1.PostCount >= _round.Tag2.PostCount;
+        _playerPickedCorrectly = (index == 1 && _isTag1Winner) || (index == 2 && !_isTag1Winner);
+        _phase = GamePhase.Revealing;
+        StateHasChanged();
+
+        if (_playerPickedCorrectly)
+        {
+            _score++;
+            var winningTag = _isTag1Winner ? _round.Tag1 : _round.Tag2;
+            UpdateContinuingTagState(winningTag);
+            try
+            {
+                await Task.Delay(2500, _cts.Token);
+            }
+            catch (OperationCanceledException) { return; }
+
+            await InvokeAsync(() => LoadRoundAsync(_cts.Token));
+        }
+    }
+
+    private async Task OpenDefinitionAsync(Tag tag)
+    {
+        _definitionTag = tag;
+        _wikiBody = null;
+        _wikiError = null;
+        _isWikiLoading = true;
+        _isDefinitionModalOpen = true;
+        StateHasChanged();
+
+        try
+        {
+            var page = await WikiPageService.GetWikiPageAsync(tag.Name, _cts.Token);
+            _wikiBody = page?.Body;
+        }
+        catch (OperationCanceledException) { return; }
+        catch (Exception ex)
+        {
+            _wikiError = $"Error loading definition: {ex.Message}";
+        }
+        finally
+        {
+            _isWikiLoading = false;
+        }
+
+        if (!_disposed)
+            await InvokeAsync(StateHasChanged);
+    }
+
+    private void CloseDefinitionModal()
+    {
+        _isDefinitionModalOpen = false;
+        _definitionTag = null;
+        _wikiBody = null;
+        _wikiError = null;
+    }
+
+    private void ToggleInfoPanel()
+    {
+        _isInfoOpen = !_isInfoOpen;
+    }
+
+    private void UpdateContinuingTagState(Tag winningTag)
+    {
+        if (string.Equals(_continuingTagName, winningTag.Name, StringComparison.Ordinal))
+        {
+            _continuingTagStreak++;
+        }
+        else
+        {
+            _continuingTagName = winningTag.Name;
+            _continuingTagStreak = 1;
+        }
+
+        if (winningTag.PostCount >= HighPostThreshold && _continuingTagStreak >= HighPostStreakLimit)
+        {
+            _continuingTag = null;
+            _continuingTagName = null;
+            _continuingTagStreak = 0;
+            _roundNotice = $"{winningTag.Name} hit {HighPostStreakLimit} wins in a row with {winningTag.PostCount:N0} posts. Tag 1 was rotated for the next round.";
+            return;
+        }
+
+        _continuingTag = winningTag;
+        _roundNotice = null;
+    }
+
+    private void SetVariant(ApiSiteVariant variant)
+    {
+        if (_variant == variant) return;
+        _variant = variant;
+
+        if (_phase != GamePhase.Idle)
+        {
+            _cts.Cancel();
+            _cts = new CancellationTokenSource();
+            _phase = GamePhase.Idle;
+            _score = 0;
+            _round = null;
+            _continuingTag = null;
+            _continuingTagName = null;
+            _continuingTagStreak = 0;
+            _roundNotice = null;
+            _isInfoOpen = false;
+        }
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        _disposed = true;
+        _cts.Cancel();
+        _cts.Dispose();
+        return ValueTask.CompletedTask;
+    }
+}

@@ -22,6 +22,82 @@ public static partial class CommentDTextRenderer
         "section"
     ];
 
+    public static IReadOnlyList<int> ExtractThumbPostIds(string? body)
+    {
+        if (string.IsNullOrWhiteSpace(body))
+        {
+            return [];
+        }
+
+        var ids = new List<int>();
+
+        foreach (Match match in ThumbReferenceRegex().Matches(body))
+        {
+            if (!match.Success || !int.TryParse(match.Groups["thumbId"].Value, out var id))
+            {
+                continue;
+            }
+
+            ids.Add(id);
+        }
+
+        return ids;
+    }
+
+    public static string RemoveThumbReferences(string? body)
+    {
+        if (string.IsNullOrWhiteSpace(body))
+        {
+            return string.Empty;
+        }
+
+        var normalized = body.Replace("\r\n", "\n").Replace('\r', '\n');
+        var lines = normalized.Split('\n');
+        var cleanedLines = new List<string>(lines.Length);
+
+        foreach (var line in lines)
+        {
+            var withoutThumbs = ThumbReferenceRegex().Replace(line, string.Empty);
+            withoutThumbs = MultiSpaceRegex().Replace(withoutThumbs, " ").Trim();
+
+            if ((string.IsNullOrWhiteSpace(withoutThumbs) && ThumbReferenceRegex().IsMatch(line))
+                || EmptyListMarkerRegex().IsMatch(withoutThumbs)
+                || EmptyHeadingMarkerRegex().IsMatch(withoutThumbs))
+            {
+                continue;
+            }
+
+            cleanedLines.Add(withoutThumbs);
+        }
+
+        var collapsedLines = new List<string>(cleanedLines.Count);
+        var previousWasBlank = false;
+
+        foreach (var cleanedLine in cleanedLines)
+        {
+            var isBlank = string.IsNullOrWhiteSpace(cleanedLine);
+            if (isBlank && previousWasBlank)
+            {
+                continue;
+            }
+
+            collapsedLines.Add(cleanedLine);
+            previousWasBlank = isBlank;
+        }
+
+        while (collapsedLines.Count > 0 && string.IsNullOrWhiteSpace(collapsedLines[0]))
+        {
+            collapsedLines.RemoveAt(0);
+        }
+
+        while (collapsedLines.Count > 0 && string.IsNullOrWhiteSpace(collapsedLines[^1]))
+        {
+            collapsedLines.RemoveAt(collapsedLines.Count - 1);
+        }
+
+        return string.Join('\n', collapsedLines);
+    }
+
     public static MarkupString Render(string? body, ApiSiteVariant apiSiteVariant)
     {
         if (string.IsNullOrWhiteSpace(body))
@@ -111,25 +187,109 @@ public static partial class CommentDTextRenderer
 
     private static string RenderLiteralText(string text, ApiSiteVariant apiSiteVariant)
     {
+        var result = new StringBuilder();
+        var lines = text.Split('\n');
+        var listDepth = 0;
+        var previousWasBlank = false;
+
+        for (var i = 0; i < lines.Length; i++)
+        {
+            var line = lines[i];
+            var isLast = i == lines.Length - 1;
+
+            // Block-level: h1. through h6.
+            var headingMatch = HeadingLineRegex().Match(line);
+            if (headingMatch.Success)
+            {
+                CloseOpenLists(result, ref listDepth);
+                var lvl = headingMatch.Groups["lvl"].Value;
+                var content = RenderInline(headingMatch.Groups["content"].Value, apiSiteVariant);
+                result.Append($"<h{lvl} class=\"dtext-heading\">{content}</h{lvl}>");
+                if (!isLast) result.Append("<br />");
+                continue;
+            }
+
+            // Block-level: * / ** bullet lists
+            var listMatch = ListLineRegex().Match(line);
+            if (listMatch.Success)
+            {
+                var rawContent = listMatch.Groups["content"].Value.Trim();
+                if (string.IsNullOrWhiteSpace(rawContent))
+                {
+                    CloseOpenLists(result, ref listDepth);
+                    previousWasBlank = false;
+                    continue;
+                }
+
+                var depth = listMatch.Groups["stars"].Value.Length;
+                var content = RenderInline(rawContent, apiSiteVariant);
+                while (listDepth < depth) { result.Append("<ul class=\"dtext-list\">"); listDepth++; }
+                while (listDepth > depth) { result.Append("</ul>"); listDepth--; }
+                result.Append($"<li>{content}</li>");
+                previousWasBlank = false;
+                continue;
+            }
+
+            // Regular line
+            CloseOpenLists(result, ref listDepth);
+            if (string.IsNullOrWhiteSpace(line))
+            {
+                if (!isLast && !previousWasBlank)
+                {
+                    result.Append("<br />");
+                    previousWasBlank = true;
+                }
+
+                continue;
+            }
+
+            result.Append(RenderInline(line, apiSiteVariant));
+            previousWasBlank = false;
+            if (!isLast) result.Append("<br />");
+        }
+
+        CloseOpenLists(result, ref listDepth);
+        return result.ToString();
+    }
+
+    private static void CloseOpenLists(StringBuilder html, ref int depth)
+    {
+        while (depth > 0) { html.Append("</ul>"); depth--; }
+    }
+
+    private static string RenderInline(string text, ApiSiteVariant apiSiteVariant)
+    {
         var html = new StringBuilder();
         var lastIndex = 0;
 
         foreach (Match match in SupportedLinkRegex().Matches(text))
         {
             if (!match.Success)
-            {
                 continue;
-            }
 
             AppendEncodedText(html, text[lastIndex..match.Index]);
 
-            if (match.Groups["customText"].Success)
+            if (match.Groups["wikiTag"].Success)
+            {
+                var tag = match.Groups["wikiTag"].Value.Trim();
+                var display = match.Groups["wikiDisplay"].Success
+                    ? match.Groups["wikiDisplay"].Value.Trim()
+                    : tag.Replace('_', ' ');
+                var url = $"{GetSiteBaseUrl(apiSiteVariant)}/wiki_pages/{Uri.EscapeDataString(tag.Replace(' ', '_'))}";
+                html.Append($"<a href=\"{WebUtility.HtmlEncode(url)}\" target=\"_blank\" rel=\"noopener noreferrer\">{WebUtility.HtmlEncode(display)}</a>");
+            }
+            else if (match.Groups["thumbId"].Success)
+            {
+                var id = match.Groups["thumbId"].Value;
+                var url = $"{GetSiteBaseUrl(apiSiteVariant)}/posts/{id}";
+                html.Append($"<a href=\"{WebUtility.HtmlEncode(url)}\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"dtext-thumb-link\">post #{WebUtility.HtmlEncode(id)}</a>");
+            }
+            else if (match.Groups["customText"].Success)
             {
                 var title = match.Groups["customText"].Value;
                 var rawUrl = match.Groups["customBracketUrl"].Success
                     ? match.Groups["customBracketUrl"].Value
                     : match.Groups["customUrl"].Value;
-
                 html.Append(BuildAnchor(rawUrl, title, apiSiteVariant));
             }
             else if (match.Groups["postId"].Success)
@@ -177,7 +337,7 @@ public static partial class CommentDTextRenderer
             return;
         }
 
-        html.Append(WebUtility.HtmlEncode(text).Replace("\n", "<br />"));
+        html.Append(WebUtility.HtmlEncode(text));
     }
 
     private static bool TryConsumeFormattedTag(string text, int startIndex, string tagName, ApiSiteVariant apiSiteVariant, out string innerHtml, out int consumedLength)
@@ -338,6 +498,24 @@ public static partial class CommentDTextRenderer
     private static string GetSiteBaseUrl(ApiSiteVariant apiSiteVariant)
         => apiSiteVariant == ApiSiteVariant.Safe ? "https://e926.net" : "https://e621.net";
 
-    [GeneratedRegex(@"(?<custom>""(?<customText>[^""]+)"":(?:\[(?<customBracketUrl>(?:https?://|/)[^\]\s]+)\]|(?<customUrl>(?:https?://|/)[^\s]+)))|(?<post>\bpost\s+#(?<postId>\d+)\b)|(?<comment>\bcomment\s+#(?<commentId>\d+)\b)|(?<topic>\btopic\s+#(?<topicId>\d+)\b)|(?<forum>\bforum\s+#(?<forumPostId>\d+)\b)|(?<wrapped>(?:<(?<wrappedUrlValue>https?://[^>\s]+)>))|(?<url>(?<autoUrl>https?://[^\s<]+))", RegexOptions.IgnoreCase | RegexOptions.Compiled)]
+    [GeneratedRegex(@"(?<wiki>\[\[(?<wikiTag>[^\]|]+?)(?:\|(?<wikiDisplay>[^\]]+?))?\]\])|(?<thumb>\bthumb\s+#(?<thumbId>\d+))|(?<custom>""(?<customText>[^""]+)"":(?:\[(?<customBracketUrl>(?:https?://|/)[^\]\s]+)\]|(?<customUrl>(?:https?://|/)[^\s]+)))|(?<post>\bpost\s+#(?<postId>\d+)\b)|(?<comment>\bcomment\s+#(?<commentId>\d+)\b)|(?<topic>\btopic\s+#(?<topicId>\d+)\b)|(?<forum>\bforum\s+#(?<forumPostId>\d+)\b)|(?<wrapped>(?:<(?<wrappedUrlValue>https?://[^>\s]+)>))|(?<url>(?<autoUrl>https?://[^\s<]+))", RegexOptions.IgnoreCase | RegexOptions.Compiled)]
     private static partial Regex SupportedLinkRegex();
+
+    [GeneratedRegex(@"^\s*h(?<lvl>[1-6])\.\s*(?<content>\S.*)$")]
+    private static partial Regex HeadingLineRegex();
+
+    [GeneratedRegex(@"^(?<stars>\*+)\s*(?<content>.*)$")]
+    private static partial Regex ListLineRegex();
+
+    [GeneratedRegex(@"\bthumb\s+#(?<thumbId>\d+)\b", RegexOptions.IgnoreCase | RegexOptions.Compiled)]
+    private static partial Regex ThumbReferenceRegex();
+
+    [GeneratedRegex(@"[ \t]{2,}", RegexOptions.Compiled)]
+    private static partial Regex MultiSpaceRegex();
+
+    [GeneratedRegex(@"^\*+\s*$", RegexOptions.Compiled)]
+    private static partial Regex EmptyListMarkerRegex();
+
+    [GeneratedRegex(@"^h[1-6]\.\s*$", RegexOptions.IgnoreCase | RegexOptions.Compiled)]
+    private static partial Regex EmptyHeadingMarkerRegex();
 }

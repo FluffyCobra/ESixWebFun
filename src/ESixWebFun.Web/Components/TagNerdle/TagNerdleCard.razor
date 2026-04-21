@@ -1,0 +1,58 @@
+<div class="tag-nerdle-card @(IsWinner ? "tag-nerdle-card--winner" : "") @(IsLoser ? "tag-nerdle-card--loser" : "")"
+     role="button"
+     tabindex="@(IsRevealed ? -1 : 0)"
+     aria-label="Select tag @Tag.Name"
+        @onclick="OnSelectTag"
+     @onkeydown="HandleKeyDown">
+
+    <div class="tag-nerdle-card-image-area">
+        @if (SamplePost is not null
+             && (SamplePost.MediaKind == MediaKind.Image || SamplePost.MediaKind == MediaKind.AnimatedImage)
+             && !string.IsNullOrWhiteSpace(SamplePost.ImageUrl))
+        {
+              <img src="@SamplePost.ImageUrl"
+                 alt="Example post for @Tag.Name"
+                 class="tag-nerdle-card-image"
+                 loading="lazy"
+                  referrerpolicy="no-referrer" />
+        }
+        else
+        {
+            <div class="tag-nerdle-card-image-placeholder">
+                <span>No image available</span>
+            </div>
+        }
+
+        @if (IsRevealed)
+        {
+            <div class="tag-nerdle-post-count-overlay @(IsWinner ? "overlay--winner" : "overlay--loser")">
+                @Tag.PostCount.ToString("N0") posts
+            </div>
+        }
+    </div>
+
+    <div class="tag-nerdle-card-footer">
+        <span class="tag-nerdle-card-tag-name">@Tag.Name</span>
+        <button class="tag-nerdle-define-btn"
+                title="View tag definition"
+                aria-label="View definition for @Tag.Name"
+                @onclick="OnDefineTag"
+                @onclick:stopPropagation="true">?</button>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Tag Tag { get; set; } = new();
+    [Parameter] public Post? SamplePost { get; set; }
+    [Parameter] public bool IsRevealed { get; set; }
+    [Parameter] public bool IsWinner { get; set; }
+    [Parameter] public bool IsLoser { get; set; }
+    [Parameter] public EventCallback OnSelectTag { get; set; }
+    [Parameter] public EventCallback OnDefineTag { get; set; }
+
+    private async Task HandleKeyDown(KeyboardEventArgs e)
+    {
+        if (!IsRevealed && (e.Key == "Enter" || e.Key == " "))
+            await OnSelectTag.InvokeAsync();
+    }
+}

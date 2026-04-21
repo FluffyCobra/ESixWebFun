@@ -9,6 +9,7 @@ public static class DependencyInjection
     public static IServiceCollection AddESixWebFunCoreApplication(this IServiceCollection services)
     {
         services.AddScoped<IWordCloudGenerationService, WordCloudGenerationService>();
+        services.AddScoped<ITagNerdleService, TagNerdleService>();
         return services;
     }
 }

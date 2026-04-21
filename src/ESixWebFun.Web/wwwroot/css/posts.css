@@ -258,6 +258,61 @@
     color: #ffb4b4;
 }
 
+/* ========================
+   DText rendering helpers
+   (comments + wiki pages)
+   ======================== */
+
+.dtext-heading {
+    color: #dffbff;
+    font-weight: 700;
+    margin: 0.85rem 0 0.3rem;
+    line-height: 1.3;
+}
+
+.dtext-list {
+    margin: 0.35rem 0 0.35rem 1.4rem;
+    padding: 0;
+    list-style: disc;
+}
+
+.dtext-list .dtext-list {
+    list-style: circle;
+    margin-top: 0.15rem;
+}
+
+.dtext-list li {
+    margin-bottom: 0.2rem;
+    line-height: 1.5;
+}
+
+.dtext-thumb-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.15rem 0.5rem;
+    border: 1px solid rgba(42, 98, 159, 0.6);
+    border-radius: 4px;
+    background: rgba(16, 26, 51, 0.6);
+    color: #8feeff;
+    text-decoration: none;
+    font-size: 0.82em;
+    font-family: Consolas, "Cascadia Code", monospace;
+    transition: border-color 0.15s, background 0.15s;
+}
+
+.dtext-thumb-link::before {
+    content: "🖼";
+    font-style: normal;
+    font-size: 0.9em;
+}
+
+.dtext-thumb-link:hover {
+    border-color: #00d4ff;
+    background: rgba(0, 212, 255, 0.1);
+    color: #dffbff;
+}
+
 @keyframes post-media-spin {
     to {
         transform: rotate(360deg);
