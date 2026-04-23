@@ -1,35 +1,513 @@
 @page "/tagwordle"
+@implements IAsyncDisposable
+@inject ITagWordleService TagWordleService
+@inject WordCloudViewModelMapper Mapper
 
 <PageTitle>ESixWebFun - TagWordle</PageTitle>
 
-<div class="tag-wordle-page">
-    <div class="tag-wordle-coming-soon">Coming Soon</div>
-
-    <div class="tag-wordle-blur-container">
-        <div class="tag-wordle-header">
-            <h2 class="tag-wordle-title">ESixTagWordle</h2>
-        </div>
-
-        <div class="tag-wordle-content">
-            <div class="tag-wordle-post-area">
-                <div class="tag-wordle-post-placeholder">
-                    <span>Daily Post</span>
-                </div>
-            </div>
-
-            <div class="tag-wordle-guess-area">
-                <div class="tag-wordle-guess-row tag-wordle-guess-row--empty"></div>
-                <div class="tag-wordle-guess-row tag-wordle-guess-row--empty"></div>
-                <div class="tag-wordle-guess-row tag-wordle-guess-row--empty"></div>
-                <div class="tag-wordle-guess-row tag-wordle-guess-row--empty"></div>
-                <div class="tag-wordle-guess-row tag-wordle-guess-row--empty"></div>
-                <div class="tag-wordle-guess-row tag-wordle-guess-row--empty"></div>
-            </div>
-
-            <div class="tag-wordle-input-area">
-                <input type="text" class="tag-wordle-input" placeholder="Guess a tag..." disabled />
-                <button class="tag-wordle-submit-btn" disabled>Guess</button>
+<div class="tag-wordle-page" tabindex="0" @onkeydown="HandleKeyDown" @onkeydown:window="HandleKeyDown" @onclick="HandlePageClickAsync">
+    <div class="tag-wordle-header">
+        <h2 class="tag-wordle-title">E62Dle</h2>
+        <div class="tag-wordle-header-controls">
+            <div class="mode-switch">
+                <button class="mode-btn @(_variant == ApiSiteVariant.Safe ? "active" : "")"
+                        @onclick="@(() => SetVariant(ApiSiteVariant.Safe))">SAFE</button>
+                <button class="mode-btn @(_variant == ApiSiteVariant.UnsafeNsfw ? "active" : "")"
+                        @onclick="@(() => SetVariant(ApiSiteVariant.UnsafeNsfw))">NSFW</button>
             </div>
         </div>
     </div>
+
+    @if (_phase == GamePhase.Idle)
+    {
+        <div class="tag-wordle-idle">
+            <p>Try to guess the hidden e621/e926 tag.</p>
+            <button class="tag-wordle-start-btn" @onclick="StartGameAsync">Start Game</button>
+        </div>
+    }
+    else if (_phase == GamePhase.Loading)
+    {
+        <div class="tag-wordle-loading">
+            <span class="loading-spinner"></span>
+            <span>Loading game...</span>
+        </div>
+    }
+    else if (_game is not null)
+    {
+        <div class="tag-wordle-content">
+            <section class="tag-wordle-left-panel" tabindex="-1" @ref="_letterPanelRef">
+                @if (!string.IsNullOrWhiteSpace(_statusMessage))
+                {
+                    <div class="tag-wordle-status @(_phase == GamePhase.Won ? "status--won" : _phase == GamePhase.Lost ? "status--lost" : "") @(_isLoadingNextClue ? "status--loading" : "")">
+                        @_statusMessage
+                    </div>
+                }
+
+                <TagWordleBoard AnswerTag="@_game.AnswerTag"
+                                Attempts="@_game.Attempts"
+                                MaxAttempts="@_game.MaxAttempts"
+                                CurrentInput="@(_phase == GamePhase.Playing ? _currentInput : null)" />
+
+                @if (_phase == GamePhase.Playing)
+                {
+                    <TagWordleKeyboard LetterStates="@_letterStates"
+                                       Disabled="@_isLoadingNextClue"
+                                       OnLetterPressed="HandleLetterPressed"
+                                       OnEnterPressed="SubmitCurrentGuessAsync"
+                                       OnBackspacePressed="HandleBackspacePressed" />
+                }
+                else
+                {
+                    <div class="tag-wordle-finished-actions">
+                        <button class="tag-wordle-start-btn" @onclick="StartGameAsync">Play Again</button>
+                    </div>
+                }
+            </section>
+
+            <section class="tag-wordle-right-panel panel-border">
+                <TagWordlePostPanel Posts="@_revealedPostViewModels"
+                                    SelectedPostId="@_selectedPostId"
+                                    IsLoadingNextClue="@_isLoadingNextClue"
+                                    OnPostSelected="HandlePostSelectedAsync" />
+            </section>
+        </div>
+    }
 </div>
+
+<PostInfoModal
+    IsOpen="@_isPostInfoModalOpen"
+    Post="@_modalPost"
+    Details="@_selectedPostDetails"
+    IsDetailsLoading="@_isPostDetailsLoading"
+    DetailsErrorMessage="@_postDetailsErrorMessage"
+    ApiSiteVariant="@_variant"
+    AnswerTag="@_game?.AnswerTag"
+    HideSelectedTag="true"
+    HideCommentsSection="true"
+    OnClose="ClosePostInfoModal" />
+
+@code {
+    private enum GamePhase
+    {
+        Idle,
+        Loading,
+        Playing,
+        Won,
+        Lost
+    }
+
+    private readonly Dictionary<char, LetterResult?> _letterStates = [];
+    private readonly List<PostViewModel> _revealedPostViewModels = [];
+    private readonly Dictionary<int, string[]> _clueTagsByPostId = [];
+    private readonly Dictionary<int, PostViewModel> _modalPostById = [];
+    private GamePhase _phase = GamePhase.Idle;
+    private TagWordleGame? _game;
+    private string _currentInput = string.Empty;
+    private string? _statusMessage;
+    private ApiSiteVariant _variant = ApiSiteVariant.Safe;
+    private int _maxAttempts = 5;
+
+    private int? _selectedPostId;
+    private bool _isPostDetailsLoading;
+    private string? _postDetailsErrorMessage;
+    private PostDetailsViewModel? _selectedPostDetails;
+    private bool _isPostInfoModalOpen;
+    private PostViewModel? _modalPost;
+    private bool _isLoadingNextClue;
+    private ElementReference _letterPanelRef;
+    private bool _focusLetterPanelPending;
+
+    private CancellationTokenSource _cts = new();
+    private bool _disposed;
+
+    private bool CanAcceptInput => _phase == GamePhase.Playing && !_isLoadingNextClue;
+
+    private async Task StartGameAsync()
+    {
+        _cts.Cancel();
+        _cts = new CancellationTokenSource();
+
+        _phase = GamePhase.Loading;
+        _statusMessage = null;
+        _currentInput = string.Empty;
+        _letterStates.Clear();
+        _revealedPostViewModels.Clear();
+        _clueTagsByPostId.Clear();
+        _modalPostById.Clear();
+        _isLoadingNextClue = false;
+        ClosePostInfoModal();
+        StateHasChanged();
+
+        try
+        {
+            var game = await TagWordleService.StartGameAsync(_variant, _cts.Token);
+            if (_disposed)
+                return;
+
+            _game = game;
+            _maxAttempts = game.MaxAttempts;
+            _revealedPostViewModels.Clear();
+            _revealedPostViewModels.AddRange(game.RevealedPosts.Select(Mapper.ToViewModel));
+            UpdateCluesForRevealedPosts();
+            _phase = GamePhase.Playing;
+            RequestLetterPanelFocus();
+        }
+        catch (OperationCanceledException)
+        {
+            // Request canceled by restart/variant change/navigation.
+        }
+        catch (Exception ex)
+        {
+            _phase = GamePhase.Idle;
+            _statusMessage = $"Could not start game: {ex.Message}";
+        }
+    }
+
+    private void HandleLetterPressed(char letter)
+    {
+        if (!CanAcceptInput || _game is null)
+            return;
+
+        var normalized = char.ToLowerInvariant(letter);
+        if ((normalized < 'a' || normalized > 'z') && normalized != '_')
+            return;
+
+        var targetLength = _game.AnswerTag.Length;
+        if (_currentInput.Length >= targetLength)
+            return;
+
+        _currentInput += normalized;
+    }
+
+    private void HandleBackspacePressed()
+    {
+        if (!CanAcceptInput || string.IsNullOrEmpty(_currentInput))
+            return;
+
+        _currentInput = _currentInput[..^1];
+    }
+
+    private async Task SubmitCurrentGuessAsync()
+    {
+        if (!CanAcceptInput || _game is null)
+            return;
+
+        var targetLength = _game.AnswerTag.Length;
+        if (_currentInput.Length != targetLength)
+            return;
+
+        var guess = _currentInput;
+        var willLoadNextClue = !string.Equals(guess, _game.AnswerTag, StringComparison.OrdinalIgnoreCase)
+            && _game.Attempts.Count + 1 < _game.MaxAttempts;
+
+        // Clear immediately so the transient loading state does not render typed letters on the next row.
+        _currentInput = string.Empty;
+
+        if (willLoadNextClue)
+        {
+            _isLoadingNextClue = true;
+            _statusMessage = "Loading next clue image...";
+            await InvokeAsync(StateHasChanged);
+        }
+
+        try
+        {
+            _game = await TagWordleService.SubmitGuessAsync(_game, guess, _cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (Exception ex)
+        {
+            _isLoadingNextClue = false;
+            _statusMessage = $"Could not submit guess: {ex.Message}";
+            return;
+        }
+        finally
+        {
+            _isLoadingNextClue = false;
+        }
+
+        UpdateLetterStates();
+        _revealedPostViewModels.Clear();
+        _revealedPostViewModels.AddRange(_game.RevealedPosts.Select(Mapper.ToViewModel));
+        UpdateCluesForRevealedPosts();
+
+        if (_game.Phase == TagWordlePhase.Won)
+        {
+            _phase = GamePhase.Won;
+            _statusMessage = "You found the tag.";
+        }
+        else if (_game.Phase == TagWordlePhase.Lost)
+        {
+            _phase = GamePhase.Lost;
+            _statusMessage = $"No attempts left. The tag was: {_game.AnswerTag}";
+        }
+        else
+        {
+            _statusMessage = "A new clue image was added.";
+        }
+    }
+
+    private void UpdateLetterStates()
+    {
+        if (_game is null)
+            return;
+
+        foreach (var attempt in _game.Attempts)
+        {
+            var letters = attempt.GuessedText.Select(char.ToUpperInvariant).ToArray();
+            for (var i = 0; i < letters.Length && i < attempt.LetterResults.Count; i++)
+            {
+                var letter = letters[i];
+                var result = attempt.LetterResults[i];
+
+                if (!_letterStates.TryGetValue(letter, out var current) || IsHigherPriority(result, current))
+                    _letterStates[letter] = result;
+            }
+        }
+    }
+
+    private static bool IsHigherPriority(LetterResult candidate, LetterResult? current)
+    {
+        if (current is null)
+            return true;
+
+        return Rank(candidate) > Rank(current.Value);
+
+        static int Rank(LetterResult value) => value switch
+        {
+            LetterResult.Correct => 3,
+            LetterResult.WrongPosition => 2,
+            _ => 1
+        };
+    }
+
+    private Task HandlePostSelectedAsync(int postId)
+    {
+        _selectedPostId = postId;
+        if (_modalPostById.TryGetValue(postId, out var preparedModalPost))
+        {
+            _modalPost = preparedModalPost;
+        }
+        else
+        {
+            var selectedPost = _revealedPostViewModels.FirstOrDefault(p => p.Id == postId);
+            _modalPost = selectedPost is null ? null : BuildModalPost(selectedPost);
+        }
+        _isPostInfoModalOpen = true;
+        _isPostDetailsLoading = false;
+        _postDetailsErrorMessage = null;
+        _selectedPostDetails = null;
+        return Task.CompletedTask;
+    }
+
+    private void ClosePostInfoModal()
+    {
+        _isPostInfoModalOpen = false;
+        _selectedPostId = null;
+        _isPostDetailsLoading = false;
+        _postDetailsErrorMessage = null;
+        _selectedPostDetails = null;
+        _modalPost = null;
+
+        RequestLetterPanelFocus();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusLetterPanelPending && _phase == GamePhase.Playing && !_isPostInfoModalOpen)
+        {
+            _focusLetterPanelPending = false;
+            await FocusLetterPanelAsync();
+        }
+    }
+
+    private async Task FocusLetterPanelAsync()
+    {
+        if (_phase != GamePhase.Playing || _isPostInfoModalOpen)
+            return;
+
+        try
+        {
+            await _letterPanelRef.FocusAsync();
+        }
+        catch (Exception)
+        {
+            // Ignore focus errors to avoid interrupting game flow.
+        }
+    }
+
+    private void RequestLetterPanelFocus()
+    {
+        _focusLetterPanelPending = true;
+    }
+
+    private async Task HandleKeyDown(KeyboardEventArgs args)
+    {
+        if (!CanAcceptInput)
+            return;
+
+        if (args.Key == "Enter" || args.Key == "NumpadEnter")
+        {
+            await SubmitCurrentGuessAsync();
+            return;
+        }
+
+        if (args.Key == "Backspace")
+        {
+            HandleBackspacePressed();
+            return;
+        }
+
+        if (args.Key.Length == 1 && (char.IsLetter(args.Key[0]) || args.Key[0] == '_'))
+            HandleLetterPressed(args.Key[0]);
+    }
+
+    private Task HandlePageClickAsync()
+    {
+        if (_phase == GamePhase.Playing && !_isPostInfoModalOpen)
+            RequestLetterPanelFocus();
+
+        return Task.CompletedTask;
+    }
+
+    private void SetVariant(ApiSiteVariant variant)
+    {
+        if (_variant == variant)
+            return;
+
+        _variant = variant;
+
+        _cts.Cancel();
+        _cts = new CancellationTokenSource();
+        _phase = GamePhase.Idle;
+        _statusMessage = null;
+        _currentInput = string.Empty;
+        _letterStates.Clear();
+        _revealedPostViewModels.Clear();
+        _clueTagsByPostId.Clear();
+        _modalPostById.Clear();
+        _isLoadingNextClue = false;
+        _game = null;
+        ClosePostInfoModal();
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        _disposed = true;
+        _cts.Cancel();
+        _cts.Dispose();
+        return ValueTask.CompletedTask;
+    }
+
+    private PostViewModel BuildModalPost(PostViewModel post)
+    {
+        var artistTag = post.TagGroups
+            .FirstOrDefault(group => string.Equals(group.CategoryKey, "artist", StringComparison.OrdinalIgnoreCase))
+            ?.Tags
+            .FirstOrDefault();
+
+        _clueTagsByPostId.TryGetValue(post.Id, out var clueTagsForPost);
+        clueTagsForPost ??= [];
+
+        var filteredGroups = new List<PostTagGroupViewModel>();
+
+        if (!string.IsNullOrWhiteSpace(artistTag))
+        {
+            filteredGroups.Add(new PostTagGroupViewModel
+            {
+                CategoryKey = "artist",
+                CategoryLabel = "Artists",
+                Tags = [artistTag]
+            });
+        }
+
+        if (clueTagsForPost.Length > 0)
+        {
+            filteredGroups.Add(new PostTagGroupViewModel
+            {
+                CategoryKey = "general",
+                CategoryLabel = "Tags",
+                Tags = clueTagsForPost
+            });
+        }
+
+        return new PostViewModel
+        {
+            Id = post.Id,
+            ImageUrl = post.ImageUrl,
+            OriginalImageUrl = post.OriginalImageUrl,
+            FileExtension = post.FileExtension,
+            MediaKind = post.MediaKind,
+            Rating = post.Rating,
+            Tags = post.Tags,
+            TagGroups = filteredGroups
+        };
+    }
+
+    private void UpdateCluesForRevealedPosts()
+    {
+        if (_game is null)
+            return;
+
+        var attemptNumber = _game.Attempts.Count;
+        foreach (var post in _revealedPostViewModels)
+        {
+            var tags = BuildClueTags(post, _game.AnswerTag, attemptNumber, _game.MaxAttempts);
+            _clueTagsByPostId[post.Id] = tags;
+            _modalPostById[post.Id] = BuildModalPost(post);
+        }
+
+        if (_selectedPostId.HasValue)
+        {
+            if (_modalPostById.TryGetValue(_selectedPostId.Value, out var selectedModalPost))
+                _modalPost = selectedModalPost;
+        }
+    }
+
+    private static string[] BuildClueTags(
+        PostViewModel post,
+        string solutionTag,
+        int attemptNumber,
+        int maxAttempts)
+    {
+        var allTags = post.Tags
+            .Where(tag => !string.IsNullOrWhiteSpace(tag))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(tag => tag, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        if (allTags.Count == 0)
+            return [];
+
+        var targetCount = Math.Min(
+            allTags.Count,
+            Math.Max(1, (int)Math.Ceiling(allTags.Count * 0.15 * (attemptNumber + 1))));
+
+        var answerTag = allTags.FirstOrDefault(tag => string.Equals(tag, solutionTag, StringComparison.OrdinalIgnoreCase));
+        var poolWithoutAnswer = allTags
+            .Where(tag => !string.Equals(tag, solutionTag, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        var selected = new List<string>(targetCount);
+        var canRevealAnswerTag = attemptNumber >= maxAttempts - 1;
+
+        if (canRevealAnswerTag && !string.IsNullOrWhiteSpace(answerTag) && selected.Count < targetCount)
+        {
+            selected.Add(answerTag);
+        }
+
+        foreach (var tag in poolWithoutAnswer)
+        {
+            if (selected.Count >= targetCount)
+                break;
+
+            selected.Add(tag);
+        }
+
+        return selected.ToArray();
+    }
+
+}

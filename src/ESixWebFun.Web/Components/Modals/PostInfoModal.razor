@@ -13,9 +13,9 @@
             <div class="post-info-meta">
                 <span>@Post.Tags.Count tags</span>
                 <span>Rating: @Post.Rating</span>
-                @if (!string.IsNullOrWhiteSpace(SelectedTag))
+                @if (!HideSelectedTag && !string.IsNullOrWhiteSpace(SelectedTag))
                 {
-                    <span>Related tag: @SelectedTag</span>
+                    <span>From tag: @SelectedTag</span>
                 }
                 <span>Media: @Post.MediaKind (@Post.FileExtension)</span>
             </div>
@@ -25,40 +25,43 @@
         </section>
         <section class="modal-panel">
             <h4>Post tags</h4>
-            <TagGroupList Groups="@Post.TagGroups" />
+            <TagGroupList Groups="@Post.TagGroups" AnswerTag="@AnswerTag" />
 
-            <div class="post-comments-section">
-                <h4>Comments</h4>
+            @if (!HideCommentsSection)
+            {
+                <div class="post-comments-section">
+                    <h4>Comments</h4>
 
-                @if (IsDetailsLoading)
-                {
-                    <div class="post-comments-status" role="status" aria-live="polite">Loading comments...</div>
-                }
-                else if (!string.IsNullOrWhiteSpace(DetailsErrorMessage))
-                {
-                    <div class="post-comments-status is-error" role="alert">@DetailsErrorMessage</div>
-                }
-                else if (Details?.Comments.Count > 0)
-                {
-                    <div class="post-comments-list">
-                        @foreach (var comment in Details.Comments)
-                        {
-                            <article class="post-comment-item">
-                                <header>
-                                    <strong>@comment.CreatorName</strong>
-                                    <span>@comment.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</span>
-                                    <span>Score: @comment.Score</span>
-                                </header>
-                                <PostCommentBody Body="@comment.Body" ApiSiteVariant="@ApiSiteVariant" />
-                            </article>
-                        }
-                    </div>
-                }
-                else
-                {
-                    <div class="post-comments-status">No comments found for this post.</div>
-                }
-            </div>
+                    @if (IsDetailsLoading)
+                    {
+                        <div class="post-comments-status" role="status" aria-live="polite">Loading comments...</div>
+                    }
+                    else if (!string.IsNullOrWhiteSpace(DetailsErrorMessage))
+                    {
+                        <div class="post-comments-status is-error" role="alert">@DetailsErrorMessage</div>
+                    }
+                    else if (Details?.Comments.Count > 0)
+                    {
+                        <div class="post-comments-list">
+                            @foreach (var comment in Details.Comments)
+                            {
+                                <article class="post-comment-item">
+                                    <header>
+                                        <strong>@comment.CreatorName</strong>
+                                        <span>@comment.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</span>
+                                        <span>Score: @comment.Score</span>
+                                    </header>
+                                    <PostCommentBody Body="@comment.Body" ApiSiteVariant="@ApiSiteVariant" />
+                                </article>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="post-comments-status">No comments found for this post.</div>
+                    }
+                </div>
+            }
         </section>
     }
 </ModalShell>
@@ -70,7 +73,10 @@
     [Parameter] public bool IsDetailsLoading { get; set; }
     [Parameter] public string? DetailsErrorMessage { get; set; }
     [Parameter] public string? SelectedTag { get; set; }
+    [Parameter] public string? AnswerTag { get; set; }
     [Parameter] public string? Description { get; set; }
+    [Parameter] public bool HideSelectedTag { get; set; }
+    [Parameter] public bool HideCommentsSection { get; set; }
     [Parameter] public ApiSiteVariant ApiSiteVariant { get; set; } = ApiSiteVariant.Safe;
     [Parameter] public EventCallback OnClose { get; set; }
 }

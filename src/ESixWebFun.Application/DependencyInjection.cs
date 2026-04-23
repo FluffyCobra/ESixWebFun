@@ -10,6 +10,7 @@ public static class DependencyInjection
     {
         services.AddScoped<IWordCloudGenerationService, WordCloudGenerationService>();
         services.AddScoped<ITagNerdleService, TagNerdleService>();
+        services.AddScoped<ITagWordleService, TagWordleService>();
         return services;
     }
 }

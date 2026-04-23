@@ -1,0 +1,76 @@
+@using ESixWebFun.Domain.Entities
+
+<div class="tag-wordle-keyboard" role="group" aria-label="Virtual keyboard">
+    @foreach (var row in KeyRows)
+    {
+        <div class="tag-wordle-keyboard-row">
+            @foreach (var key in row)
+            {
+                if (key == "ENTER")
+                {
+                    <button class="tag-wordle-key tag-wordle-key--wide"
+                            type="button"
+                            aria-label="Enter"
+                            disabled="@Disabled"
+                            @onclick="OnEnterPressed">ENTER</button>
+                }
+                else if (key == "⌫")
+                {
+                    <button class="tag-wordle-key tag-wordle-key--wide"
+                            type="button"
+                            aria-label="Backspace"
+                            disabled="@Disabled"
+                            @onclick="OnBackspacePressed">⌫</button>
+                }
+                else if (key == "_")
+                {
+                    <button class="tag-wordle-key"
+                            type="button"
+                            aria-label="Underscore"
+                            disabled="@Disabled"
+                            @onclick="@(() => OnLetterPressed.InvokeAsync('_'))">_</button>
+                }
+                else
+                {
+                    var ch = key[0];
+                    var stateClass = GetKeyClass(ch);
+                    <button class="tag-wordle-key @stateClass"
+                            type="button"
+                            aria-label="@key"
+                            disabled="@Disabled"
+                            @onclick="@(() => OnLetterPressed.InvokeAsync(ch))">@key</button>
+                }
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Dictionary<char, LetterResult?> LetterStates { get; set; } = [];
+    [Parameter] public EventCallback<char> OnLetterPressed { get; set; }
+    [Parameter] public EventCallback OnEnterPressed { get; set; }
+    [Parameter] public EventCallback OnBackspacePressed { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+
+    private static readonly string[][] KeyRows =
+    [
+        ["Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P"],
+        ["A", "S", "D", "F", "G", "H", "J", "K", "L"],
+        ["ENTER", "Z", "X", "C", "V", "B", "N", "M", "_", "⌫"]
+    ];
+
+    private string GetKeyClass(char ch)
+    {
+        var upper = char.ToUpperInvariant(ch);
+        if (!LetterStates.TryGetValue(upper, out var state) || state is null)
+            return string.Empty;
+
+        return state switch
+        {
+            LetterResult.Correct => "tag-wordle-key--correct",
+            LetterResult.WrongPosition => "tag-wordle-key--wrong-position",
+            LetterResult.NotInTag => "tag-wordle-key--not-in-tag",
+            _ => string.Empty
+        };
+    }
+}

@@ -1,0 +1,57 @@
+@using ESixWebFun.Domain.Entities
+
+<div class="tag-wordle-board" aria-label="Guess board">
+    @{
+        var totalCells = AnswerTag.Length;
+    }
+    @for (var row = 0; row < MaxAttempts; row++)
+    {
+        var attempt = row < Attempts.Count ? Attempts[row] : null;
+        var isCurrent = row == Attempts.Count && CurrentInput is not null;
+        <div class="tag-wordle-row" style="--tag-wordle-columns:@totalCells;">
+            @{
+                for (var col = 0; col < totalCells; col++)
+                {
+                    var index = col;
+                    string cellClass;
+                    string cellLetter;
+
+                    if (attempt is not null)
+                    {
+                        var result = index < attempt.LetterResults.Count ? attempt.LetterResults[index] : LetterResult.NotInTag;
+                        cellClass = result switch
+                        {
+                            LetterResult.Correct => "tag-wordle-cell--correct",
+                            LetterResult.WrongPosition => "tag-wordle-cell--wrong-position",
+                            _ => "tag-wordle-cell--not-in-tag"
+                        };
+                        var guessLetters = attempt.GuessedText.Select(char.ToUpperInvariant).ToArray();
+                        cellLetter = index < guessLetters.Length ? guessLetters[index].ToString() : string.Empty;
+                    }
+                    else if (isCurrent && CurrentInput is not null)
+                    {
+                        var inputLetters = CurrentInput
+                            .Select(char.ToUpperInvariant)
+                            .ToArray();
+                        cellLetter = index < inputLetters.Length ? inputLetters[index].ToString() : string.Empty;
+                        cellClass = !string.IsNullOrEmpty(cellLetter) ? "tag-wordle-cell--active" : string.Empty;
+                    }
+                    else
+                    {
+                        cellLetter = string.Empty;
+                        cellClass = string.Empty;
+                    }
+
+                    <div class="tag-wordle-cell @cellClass">@cellLetter</div>
+                }
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string AnswerTag { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public IReadOnlyList<TagWordleAttempt> Attempts { get; set; } = [];
+    [Parameter, EditorRequired] public int MaxAttempts { get; set; }
+    [Parameter] public string? CurrentInput { get; set; }
+}
