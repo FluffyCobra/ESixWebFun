@@ -1,0 +1,42 @@
+@using ESixWebFun.Web.Models
+
+<div class="tag-wordle-post-panel">
+    @if (Posts.Count == 0)
+    {
+        <div class="tag-wordle-post-panel-empty">
+            <span>Images containing the tag will appear here after each unsuccessful attempt.</span>
+        </div>
+    }
+    else
+    {
+        <div class="tag-wordle-post-list">
+            @foreach (var post in Posts)
+            {
+                var isSelected = post.Id == SelectedPostId;
+                <button class="tag-wordle-post-thumb @(isSelected ? "tag-wordle-post-thumb--selected" : "")"
+                        type="button"
+                        aria-label="View post #@post.Id"
+                        disabled="@IsLoadingNextClue"
+                        @onclick="@(() => OnPostSelected.InvokeAsync(post.Id))">
+                    <div class="post-thumb">
+                        <PostThumbnail Post="post" />
+                    </div>
+                </button>
+            }
+
+            @if (IsLoadingNextClue)
+            {
+                <div class="tag-wordle-post-thumb tag-wordle-post-thumb--skeleton" aria-hidden="true">
+                    <div class="post-thumb tag-wordle-skeleton-box"></div>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<PostViewModel> Posts { get; set; } = [];
+    [Parameter] public int? SelectedPostId { get; set; }
+    [Parameter] public EventCallback<int> OnPostSelected { get; set; }
+    [Parameter] public bool IsLoadingNextClue { get; set; }
+}

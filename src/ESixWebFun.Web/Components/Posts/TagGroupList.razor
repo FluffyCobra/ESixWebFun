@@ -12,7 +12,7 @@ else
                 <div class="tag-group-items">
                     @foreach (var tag in group.Tags)
                     {
-                        <span class="tag-item tag-item--@NormalizeClassName(group.CategoryKey)">@tag</span>
+                        <span class="tag-item tag-item--@NormalizeClassName(group.CategoryKey) @(HasAnyAnswerLetter(tag) ? "tag-item--letter-hit" : string.Empty)">@tag</span>
                     }
                 </div>
             </section>
@@ -22,6 +22,7 @@ else
 
 @code {
     [Parameter] public IReadOnlyList<PostTagGroupViewModel> Groups { get; set; } = [];
+    [Parameter] public string? AnswerTag { get; set; }
 
     private static string NormalizeClassName(string? value)
     {
@@ -29,5 +30,24 @@ else
             .Where(ch => char.IsLetterOrDigit(ch) || ch == '_' || ch == '-')
             .ToArray())
             .ToLowerInvariant();
+    }
+
+    private bool HasAnyAnswerLetter(string tag)
+    {
+        if (string.IsNullOrWhiteSpace(AnswerTag))
+            return false;
+
+        var answerLetters = AnswerTag
+            .Where(ch => ch != '_')
+            .Select(char.ToLowerInvariant)
+            .Where(char.IsLetterOrDigit)
+            .ToHashSet();
+
+        if (answerLetters.Count == 0)
+            return false;
+
+        return tag
+            .Select(char.ToLowerInvariant)
+            .Any(ch => answerLetters.Contains(ch));
     }
 }

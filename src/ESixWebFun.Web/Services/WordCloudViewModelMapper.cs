@@ -18,6 +18,11 @@ public sealed class WordCloudViewModelMapper
         };
     }
 
+    public PostViewModel ToViewModel(PostSummary post)
+    {
+        return ToPostViewModel(post);
+    }
+
     private static PostViewModel ToPostViewModel(PostSummary post)
     {
         return new PostViewModel
